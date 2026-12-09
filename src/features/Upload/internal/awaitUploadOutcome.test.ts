@@ -1,20 +1,13 @@
 /**
- * awaitUploadOutcome (issue #282)
+ * awaitUploadOutcome (issues #282, #307)
  *
- * The buffer path is only reachable through hooks, so the two orderings the
- * hook tests cannot pin directly are pinned here: events that arrive before
- * the backend has named the operation are replayed in order once it has, and
- * are discarded if the start itself fails.
+ * Events arriving before start() resolves the operation id are always
+ * buffered and replayed once the id is known -- there is no permissive window
+ * (the 'accept' mode was deleted by #307). The orderings the hook tests
+ * cannot pin directly are pinned here: replay in order, discard on start
+ * failure, and foreign-event rejection.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-vi.mock('../api', () => ({
-  listenUploadComplete: vi.fn(),
-  listenUploadError: vi.fn(),
-  listenUploadProgress: vi.fn(),
-  listenUploadCancelled: vi.fn()
-}))
-
 import {
   listenUploadCancelled,
   listenUploadComplete,
@@ -23,6 +16,13 @@ import {
 } from '../api'
 import type { SproutUploadResponse } from '../types'
 import { awaitUploadOutcome } from './awaitUploadOutcome'
+
+vi.mock('../api', () => ({
+  listenUploadComplete: vi.fn(),
+  listenUploadError: vi.fn(),
+  listenUploadProgress: vi.fn(),
+  listenUploadCancelled: vi.fn()
+}))
 
 type Payload = { operationId: string; [key: string]: unknown }
 type Handler = (event: { event: string; id: number; payload: Payload }) => unknown
@@ -60,14 +60,15 @@ beforeEach(() => {
     ['error', listenUploadError],
     ['cancelled', listenUploadCancelled]
   ] as const) {
-    vi.mocked(listener).mockImplementation(async (cb) => {
-      handlers[channel] = cb as Handler
+    vi.mocked(listener).mockImplementation(async cb => {
+      // Each channel's callback takes its own payload type; emit() sends that shape
+      handlers[channel] = cb as unknown as Handler
       return unlisten
     })
   }
 })
 
-describe('awaitUploadOutcome - buffer mode', () => {
+describe('awaitUploadOutcome - buffering', () => {
   it('replays buffered progress then completion in order once the id is known', async () => {
     const registered = deferred<string>()
     const onProgress = vi.fn()
@@ -75,8 +76,7 @@ describe('awaitUploadOutcome - buffer mode', () => {
 
     const outcome = awaitUploadOutcome({
       start: () => registered.promise,
-      beforeIdKnown: 'buffer',
-      onProgress: (event) => {
+      onProgress: event => {
         onProgress(event)
         order.push('progress')
       }
@@ -102,8 +102,7 @@ describe('awaitUploadOutcome - buffer mode', () => {
   it('discards a buffered terminal event when the start itself fails', async () => {
     const registered = deferred<string>()
     const outcome = awaitUploadOutcome({
-      start: () => registered.promise,
-      beforeIdKnown: 'buffer'
+      start: () => registered.promise
     })
 
     await emit('complete', { operationId: 'op-1', video })
@@ -119,7 +118,6 @@ describe('awaitUploadOutcome - buffer mode', () => {
     const onProgress = vi.fn()
     const outcome = awaitUploadOutcome({
       start: () => registered.promise,
-      beforeIdKnown: 'buffer',
       onProgress
     })
 

@@ -1,8 +1,4 @@
-import { QueryClient, QueryObserver } from '@tanstack/react-query'
-import { createNamespacedLogger } from '@shared/utils'
-import React from 'react'
-
-const logger = createNamespacedLogger('Performance')
+import { QueryClient, QueryObserver, type QueryKey } from '@tanstack/react-query'
 
 /**
  * Performance Monitoring Utilities for React Query
@@ -11,7 +7,7 @@ const logger = createNamespacedLogger('Performance')
  * and optimization insights for React Query operations.
  */
 
-export interface QueryPerformanceMetric {
+interface QueryPerformanceMetric {
   queryKey: string
   duration: number
   status: 'success' | 'error' | 'loading'
@@ -22,7 +18,7 @@ export interface QueryPerformanceMetric {
   errorType?: string
 }
 
-export interface AggregatedMetrics {
+interface AggregatedMetrics {
   totalQueries: number
   averageResponseTime: number
   cacheHitRate: number
@@ -39,7 +35,7 @@ export interface AggregatedMetrics {
 /**
  * Performance Monitor for React Query
  */
-export class QueryPerformanceMonitor {
+class QueryPerformanceMonitor {
   private queryClient: QueryClient
   private metrics: Map<string, QueryPerformanceMetric[]> = new Map()
   private observers: Map<string, QueryObserver> = new Map()
@@ -58,7 +54,7 @@ export class QueryPerformanceMonitor {
     const queryCache = this.queryClient.getQueryCache()
 
     // Listen for query state changes
-    queryCache.subscribe((event) => {
+    queryCache.subscribe(event => {
       if (event.type === 'added') {
         this.onQueryAdded(event.query)
       } else if (event.type === 'updated') {
@@ -70,7 +66,7 @@ export class QueryPerformanceMonitor {
   /**
    * Called when a new query is added to the cache
    */
-  private onQueryAdded(query: { queryKey: unknown[] }) {
+  private onQueryAdded(query: { queryKey: QueryKey }) {
     const queryKey = JSON.stringify(query.queryKey)
     this.startTimes.set(queryKey, Date.now())
 
@@ -87,7 +83,7 @@ export class QueryPerformanceMonitor {
    * Called when a query state is updated
    */
   private onQueryUpdated(query: {
-    queryKey: unknown[]
+    queryKey: QueryKey
     state: {
       status: string
       dataUpdatedAt: number
@@ -178,17 +174,17 @@ export class QueryPerformanceMonitor {
     const totalResponseTime = allMetrics.reduce((sum, m) => sum + m.duration, 0)
     const averageResponseTime = totalResponseTime / totalQueries
 
-    const cacheHits = allMetrics.filter((m) => m.cacheHit).length
+    const cacheHits = allMetrics.filter(m => m.cacheHit).length
     const cacheHitRate = (cacheHits / totalQueries) * 100
 
-    const errors = allMetrics.filter((m) => m.status === 'error')
+    const errors = allMetrics.filter(m => m.status === 'error')
     const errorRate = (errors.length / totalQueries) * 100
 
     // Define "slow" queries as those taking longer than 95th percentile
     const sortedByDuration = [...allMetrics].sort((a, b) => a.duration - b.duration)
     const p95Index = Math.floor(0.95 * sortedByDuration.length)
     const slowThreshold = sortedByDuration[p95Index]?.duration || 1000
-    const slowQueries = allMetrics.filter((m) => m.duration > slowThreshold)
+    const slowQueries = allMetrics.filter(m => m.duration > slowThreshold)
 
     return {
       totalQueries,
@@ -214,7 +210,7 @@ export class QueryPerformanceMonitor {
 
     return {
       estimatedSizeBytes: totalSize,
-      activeQueries: queries.filter((q) => q.getObserversCount() > 0).length,
+      activeQueries: queries.filter(q => q.getObserversCount() > 0).length,
       cachedQueries: queries.length
     }
   }
@@ -388,66 +384,12 @@ export class QueryPerformanceMonitor {
 /**
  * Performance insight interface
  */
-export interface PerformanceInsight {
+interface PerformanceInsight {
   type: 'info' | 'warning' | 'error'
   category: 'cache' | 'performance' | 'memory' | 'reliability'
   message: string
   impact: 'low' | 'medium' | 'high'
   recommendation: string
-}
-
-/**
- * React hook for accessing performance monitoring
- */
-export function useQueryPerformance(queryClient: QueryClient) {
-  const [monitor] = React.useState(() => new QueryPerformanceMonitor(queryClient))
-
-  React.useEffect(() => {
-    return () => {
-      monitor.clearMetrics()
-    }
-  }, [monitor])
-
-  return {
-    getMetrics: () => monitor.getAggregatedMetrics(),
-    getInsights: () => monitor.getPerformanceInsights(),
-    exportMetrics: () => monitor.exportMetrics(),
-    measureQuery: monitor.measureQueryPerformance.bind(monitor)
-  }
-}
-
-/**
- * Performance monitoring middleware for debugging
- */
-export function createPerformanceLogger() {
-  return {
-    onSuccess: (data: unknown, variables: unknown, context: { startTime?: number }) => {
-      const duration = Date.now() - (context.startTime || 0)
-      logger.log(`✅ Query succeeded in ${duration}ms`, {
-        variables,
-        dataSize: JSON.stringify(data).length
-      })
-    },
-    onError: (
-      error: { message: string },
-      variables: unknown,
-      context: { startTime?: number }
-    ) => {
-      const duration = Date.now() - (context.startTime || 0)
-      logger.log(`❌ Query failed after ${duration}ms`, {
-        error: error.message,
-        variables
-      })
-    },
-    onMutate: () => {
-      return { startTime: Date.now() }
-    }
-  }
-}
-
-// Export factory functions
-export const createPerformanceMonitor = (queryClient: QueryClient) => {
-  return new QueryPerformanceMonitor(queryClient)
 }
 
 // Singleton for global use
@@ -457,14 +399,3 @@ export const initializePerformanceMonitor = (queryClient: QueryClient) => {
   globalPerformanceMonitor = new QueryPerformanceMonitor(queryClient)
   return globalPerformanceMonitor
 }
-
-export const getPerformanceMonitor = (): QueryPerformanceMonitor => {
-  if (!globalPerformanceMonitor) {
-    throw new Error(
-      'Performance monitor not initialized. Call initializePerformanceMonitor() first.'
-    )
-  }
-  return globalPerformanceMonitor
-}
-
-export default QueryPerformanceMonitor

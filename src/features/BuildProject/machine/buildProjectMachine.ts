@@ -8,7 +8,6 @@
  * Uses XState v5 actor pattern with fromPromise for async operations.
  */
 import { assign, fromPromise, setup } from 'xstate'
-
 import {
   confirmDialog,
   copyPremiereProject,
@@ -34,7 +33,7 @@ export type { FootageFile }
 /**
  * Breadcrumb data structure for project metadata
  */
-export interface Breadcrumb {
+interface Breadcrumb {
   projectTitle: string
   numberOfCameras: number
   files: Array<{
@@ -60,7 +59,7 @@ export interface BuildProjectInput {
 }
 
 /** Every stage the machine can report, in workflow order. */
-export type BuildProjectStage =
+type BuildProjectStage =
   | 'idle'
   | 'validating'
   | 'creatingFolders'
@@ -315,7 +314,7 @@ export const buildProjectMachine = setup({
       const breadcrumbs: Breadcrumb = {
         projectTitle: context.projectName.trim(),
         numberOfCameras: context.numCameras,
-        files: context.files.map((f) => ({
+        files: context.files.map(f => ({
           camera: f.camera,
           name: f.file.name,
           path: f.file.path
@@ -627,6 +626,3 @@ export const buildProjectMachine = setup({
     }
   }
 })
-
-// Export the machine type for use with useMachine hook
-export type BuildProjectMachine = typeof buildProjectMachine

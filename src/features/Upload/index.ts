@@ -82,6 +82,22 @@ export type { ReplaceUploadProgress } from './types'
 /** How a replace transfer ended: complete, cancelled or error (#282) */
 export type { ReplaceUploadResult } from './types'
 
+// Sprout Video helpers (consolidated from Trello/useCardPosterFrame, #308)
+/** Resolves the Sprout video ID from a VideoLink's stored id or URL */
+export { resolveSproutVideoId } from './internal/sproutVideoHelpers'
+/** Unavailability reason when a link has no Sprout video ID */
+export { NO_SPROUT_ID_REASON } from './internal/sproutVideoHelpers'
+/** Unavailability reason when the Sprout Video API key is not configured */
+export { NO_API_KEY_REASON } from './internal/sproutVideoHelpers'
+
 // Formatting
 /** Renders a transfer byte count in the decimal units the backend messages use */
 export { formatTransferredBytes } from './internal/formatTransferredBytes'
+
+// Validation
+/** Whether a title contains a colon - the sole hard block on Sprout titles */
+export { hasColon } from './internal/namingConventions'
+
+// Font path (shared with Motion, issue #167)
+/** Full path to the poster frame font (Cabrito.otf) - single source of the path */
+export { posterFrameFontPath } from './api'

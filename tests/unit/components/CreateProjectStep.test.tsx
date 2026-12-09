@@ -22,7 +22,9 @@ describe('CreateProjectStep', () => {
   it('does not render the button when showing success', () => {
     render(<CreateProjectStep {...defaultProps} showSuccess={true} />)
 
-    expect(screen.queryByRole('button', { name: /create project/i })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /create project/i })
+    ).not.toBeInTheDocument()
   })
 
   it('disables the button when title is empty', () => {
@@ -30,7 +32,10 @@ describe('CreateProjectStep', () => {
 
     const button = screen.getByRole('button', { name: /create project/i })
     expect(button).toBeDisabled()
-    expect(button).toHaveAttribute('title', 'Please enter a project title and select a folder')
+    expect(button).toHaveAttribute(
+      'title',
+      'Please enter a project title and select a folder'
+    )
   })
 
   it('disables the button when folder is not selected', () => {
@@ -38,7 +43,10 @@ describe('CreateProjectStep', () => {
 
     const button = screen.getByRole('button', { name: /create project/i })
     expect(button).toBeDisabled()
-    expect(button).toHaveAttribute('title', 'Please enter a project title and select a folder')
+    expect(button).toHaveAttribute(
+      'title',
+      'Please enter a project title and select a folder'
+    )
   })
 
   it('disables the button when loading', () => {
@@ -49,17 +57,17 @@ describe('CreateProjectStep', () => {
     expect(button).toHaveAttribute('title', 'Project creation in progress...')
   })
 
-  it('shows "Creating Project..." text when loading', () => {
+  it('shows "Creating project..." text when loading', () => {
     render(<CreateProjectStep {...defaultProps} isLoading={true} />)
 
-    expect(screen.getByText('Creating Project...')).toBeInTheDocument()
+    expect(screen.getByText('Creating project...')).toBeInTheDocument()
   })
 
-  it('shows "Create Project" text when not loading', () => {
+  it('shows "Create project" text when not loading', () => {
     render(<CreateProjectStep {...defaultProps} isLoading={false} />)
 
     const button = screen.getByRole('button', { name: /create project/i })
-    expect(button).toHaveTextContent('Create Project')
+    expect(button).toHaveTextContent('Create project')
   })
 
   it('enables the button when title and folder are provided and not loading', () => {

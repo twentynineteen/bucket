@@ -14,7 +14,6 @@ import { queryKeys } from '@shared/lib'
 import { logger } from '@shared/utils'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
-
 import { detectFfmpeg, listReferencePool } from '../api'
 import {
   resolveKavanaghAvailability,
@@ -25,8 +24,11 @@ import {
   type ReferencePool,
   type ReferencePoolState
 } from '../internal/referencePool'
+import type { FfmpegAvailability } from '../types'
 
 export interface UseKavanaghAvailabilityResult extends KavanaghAvailability {
+  /** The raw ffmpeg detection result, so consumers can check ffmpeg independently of pool state. */
+  ffmpeg: FfmpegAvailability | null
   /** Per-pool state, so Settings can show both at once rather than only the first fault. */
   pools: Record<ReferencePool, ReferencePoolState>
   /**
@@ -76,6 +78,7 @@ export function useKavanaghAvailability(): UseKavanaghAvailabilityResult {
 
   return {
     ...availability,
+    ffmpeg: ffmpeg ?? null,
     pools: { watermarks: watermarks.state, stings: stings.state },
     poolFiles: { watermarks: watermarks.files, stings: stings.files },
     referenceFolder

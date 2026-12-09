@@ -1,6 +1,6 @@
 // Target: @features/AppShell
-import { useEffect } from 'react'
 import { Effect, EffectState, getCurrentWindow } from '@tauri-apps/api/window'
+import { useEffect } from 'react'
 import { useSystemTheme } from './useSystemTheme'
 
 /**
@@ -10,7 +10,7 @@ import { useSystemTheme } from './useSystemTheme'
  * one of them and the bare catch below swallowed it. Vibrancy never applied
  * (#178).
  */
-export type MacOSEffect =
+type MacOSEffect =
   | 'Sidebar'
   | 'ContentBackground'
   | 'UnderWindowBackground'
@@ -66,7 +66,7 @@ export function useMacOSEffects({
         }
 
         await window.setEffects({
-          effects: activeEffects.map((name) => Effect[name]),
+          effects: activeEffects.map(name => Effect[name]),
           state: EffectState.Active,
           radius: 0
         })

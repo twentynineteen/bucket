@@ -160,6 +160,17 @@ export const queryKeys = {
       ['kavanagh', 'reference-folder-present', folderPath ?? 'none'] as const
   },
 
+  // Motion Marketplace domain (issue #326)
+  motion: {
+    all: ['motion'] as const,
+    prefs: () => ['motion', 'prefs'] as const,
+    catalogue: (libraryFolder: string | null) =>
+      ['motion', 'catalogue', libraryFolder ?? 'none'] as const,
+    font: () => ['motion', 'font'] as const,
+    projectFolder: (path: string | null) =>
+      ['motion', 'project-folder', path ?? 'none'] as const
+  },
+
   // Image/Canvas domain
   images: {
     all: ['images'] as const,
@@ -183,8 +194,6 @@ export const queryKeys = {
     assignment: (fileId: string) => ['camera', 'assignment', fileId] as const
   }
 } as const
-
-export type QueryKeyFactory = typeof queryKeys
 
 export interface InvalidationRule {
   trigger: QueryKey
@@ -260,11 +269,11 @@ export function isQueryKeyMatch(
 }
 
 export function getInvalidationQueries(triggerKey: QueryKey): QueryKey[] {
-  const matchingRules = invalidationRules.filter((rule) =>
+  const matchingRules = invalidationRules.filter(rule =>
     isQueryKeyMatch(triggerKey, rule.trigger, rule.strategy)
   )
 
-  return matchingRules.flatMap((rule) => rule.invalidates)
+  return matchingRules.flatMap(rule => rule.invalidates)
 }
 
 export function validateQueryKey(key: QueryKey): boolean {
@@ -283,7 +292,8 @@ export function validateQueryKey(key: QueryKey): boolean {
     'settings',
     'upload',
     'images',
-    'camera'
+    'camera',
+    'motion'
   ]
 
   if (typeof domain !== 'string' || !validDomains.includes(domain)) {
@@ -297,7 +307,7 @@ export function validateQueryKey(key: QueryKey): boolean {
   // Validate identifiers are strings or numbers
   const identifiers = key.slice(2)
   return identifiers.every(
-    (id) => typeof id === 'string' || typeof id === 'number' || typeof id === 'object'
+    id => typeof id === 'string' || typeof id === 'number' || typeof id === 'object'
   )
 }
 

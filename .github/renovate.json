@@ -1,6 +1,10 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:base", ":disableDependencyDashboard"],
+  "extends": [
+    "config:recommended",
+    ":disableDependencyDashboard",
+    "helpers:pinGitHubActionDigests"
+  ],
   "enabledManagers": ["cargo", "bun", "github-actions"],
   "commitMessagePrefix": "📦 chore(deps):",
   "packageRules": [
@@ -11,6 +15,11 @@
     },
     {
       "matchUpdateTypes": ["major"],
+      "automerge": false,
+      "prCreation": "immediate"
+    },
+    {
+      "matchManagers": ["github-actions"],
       "automerge": false,
       "prCreation": "immediate"
     }

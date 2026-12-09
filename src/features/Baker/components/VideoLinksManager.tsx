@@ -4,11 +4,8 @@
  * Refactored: 2025-11-18 - Extracted state to useVideoLinksManager, dialog to AddVideoDialog
  */
 
-import { useVideoLinksManager } from '@features/Trello'
-import { AlertCircle, Loader2, RefreshCw } from 'lucide-react'
-
+import { TrelloCardUpdateDialog } from '@features/Trello'
 import { Alert, AlertDescription, AlertTitle } from '@shared/ui/alert'
-import { Button } from '@shared/ui/button'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,13 +16,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@shared/ui/alert-dialog'
-
-import { TrelloCardUpdateDialog } from '@features/Trello'
+import { Button } from '@shared/ui/button'
+import { AlertCircle, Loader2, RefreshCw } from 'lucide-react'
+import { useVideoLinksManager } from '../hooks/useVideoLinksManager'
 import { describeVideoLinksError } from '../internal/videoLinksError'
-import { VideoLinkCard } from './VideoLinkCard'
 import { AddVideoDialog } from './AddVideoDialog'
 import { ReplaceVideoDialog } from './ReplaceVideoDialog'
 import { SetPosterFrameDialog } from './SetPosterFrameDialog'
+import { VideoLinkCard } from './VideoLinkCard'
 
 interface VideoLinksManagerProps {
   projectPath: string
@@ -265,34 +263,7 @@ export function VideoLinksManager({ projectPath }: VideoLinksManagerProps) {
       )}
 
       {/* Replace the file behind an already-linked video (Issue #282) */}
-      <ReplaceVideoDialog
-        open={replaceVideo.targetIndex !== null}
-        onOpenChange={replaceVideo.handleOpenChange}
-        videoTitle={replaceVideo.targetTitle}
-        upload={{
-          selectedFile: replaceVideo.upload.selectedFile,
-          onSelectFile: () => void replaceVideo.upload.selectFile(),
-          status: replaceVideo.upload.status,
-          progress: replaceVideo.upload.progress,
-          error: replaceVideo.upload.error,
-          onCancel: () => void replaceVideo.upload.cancel()
-        }}
-        posterMode={replaceVideo.posterMode}
-        onPosterModeChange={replaceVideo.setPosterMode}
-        trello={{
-          available: replaceVideo.trello.available,
-          enabled: replaceVideo.trello.enabled,
-          onEnabledChange: replaceVideo.trello.setEnabled,
-          cards: replaceVideo.trello.cards,
-          selectedCardIds: replaceVideo.trello.selectedCardIds,
-          onToggleCard: replaceVideo.trello.toggleCard,
-          text: replaceVideo.trello.text,
-          onTextChange: replaceVideo.trello.setText,
-          validationMessage: replaceVideo.trello.validationMessage
-        }}
-        canSubmit={replaceVideo.canSubmit}
-        onConfirm={() => void replaceVideo.confirm()}
-      />
+      <ReplaceVideoDialog {...replaceVideo.dialog} />
 
       {/* Loading indicator */}
       {isUpdating && (
@@ -340,7 +311,7 @@ export function VideoLinksManager({ projectPath }: VideoLinksManagerProps) {
       {/* Remove video link confirmation dialog */}
       <AlertDialog
         open={pendingRemoveVideoIndex !== null}
-        onOpenChange={(open) => !open && cancelRemoveVideo()}
+        onOpenChange={open => !open && cancelRemoveVideo()}
       >
         <AlertDialogContent>
           <AlertDialogHeader>

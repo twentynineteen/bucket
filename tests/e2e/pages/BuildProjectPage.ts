@@ -5,8 +5,7 @@
  * in E2E tests. Encapsulates locators and common actions.
  */
 
-import type { Page, Locator } from '@playwright/test'
-import { expect } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 /**
  * How long a navigation to this page may take to render, which is deliberately
@@ -58,15 +57,17 @@ export class BuildProjectPage {
     this.page = page
 
     // Page elements - using text content and roles for reliability
-    this.pageTitle = page.getByRole('heading', { name: 'Build a Project' })
-    this.titleInput = page.getByPlaceholder('e.g. DBA - IB1234 - J Doe - Introductions 060626')
+    this.pageTitle = page.getByRole('heading', { name: 'Build a project' })
+    this.titleInput = page.getByPlaceholder(
+      'e.g. DBA - IB1234 - J Doe - Introductions 060626'
+    )
     this.camerasInput = page.getByRole('spinbutton', { name: /number of cameras/i })
     this.folderSelector = page.getByRole('button', { name: /select destination/i })
 
     // Action buttons
-    this.selectFilesButton = page.getByRole('button', { name: 'Select Files' })
+    this.selectFilesButton = page.getByRole('button', { name: 'Select files' })
     this.clearAllButton = page.getByRole('button', { name: 'Clear' })
-    this.createProjectButton = page.getByRole('button', { name: 'Create Project' })
+    this.createProjectButton = page.getByRole('button', { name: 'Create project' })
 
     // Progress indicator - look for the percentage text
     this.progressContainer = page.locator('text=/\\d+\\.\\d+%/')
@@ -141,7 +142,7 @@ export class BuildProjectPage {
   }
 
   /**
-   * Click "Select Files" button
+   * Click "Select files" button
    * Note: In E2E tests, the file dialog is mocked
    */
   async clickSelectFiles(): Promise<void> {
@@ -157,7 +158,9 @@ export class BuildProjectPage {
     // Wait for it to appear with a reasonable timeout
     await this.clearAllButton.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {
       // If Clear button doesn't appear, the form might already be in reset state
-      console.log('[BuildProjectPage] Clear button not visible, form may already be reset')
+      console.log(
+        '[BuildProjectPage] Clear button not visible, form may already be reset'
+      )
     })
     if (await this.clearAllButton.isVisible()) {
       await this.clearAllButton.click()
@@ -165,7 +168,7 @@ export class BuildProjectPage {
   }
 
   /**
-   * Click "Create Project" button to start the operation
+   * Click "Create project" button to start the operation
    */
   async clickCreateProject(): Promise<void> {
     await this.createProjectButton.click()
@@ -177,7 +180,10 @@ export class BuildProjectPage {
   async getProgress(): Promise<number> {
     try {
       // Look for text like "50.0%" or "100%"
-      const progressText = await this.page.locator('text=/\\d+\\.?\\d*%/').first().textContent()
+      const progressText = await this.page
+        .locator('text=/\\d+\\.?\\d*%/')
+        .first()
+        .textContent()
       if (progressText) {
         const match = progressText.match(/(\d+\.?\d*)%/)
         if (match) {

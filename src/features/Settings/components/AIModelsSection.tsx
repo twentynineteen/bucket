@@ -3,19 +3,17 @@
  *
  * Ollama URL configuration and connection testing.
  */
-import { toast } from 'sonner'
-import { Button } from '@shared/ui/button'
+import { createQueryError, queryKeys } from '@shared/lib'
 import { useAppStore } from '@shared/store'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import ApiKeyInput from '@shared/ui/ApiKeyInput'
-import { queryKeys, createQueryError } from '@shared/lib'
+import { Button } from '@shared/ui/button'
 import { logger } from '@shared/utils'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle, Loader2, XCircle } from 'lucide-react'
 import React, { useState } from 'react'
-
+import { toast } from 'sonner'
+import { saveSettingsApiKeys, type ApiKeys } from '../api'
 import { useAIProvider } from '../hooks/useAIProvider'
-import { saveSettingsApiKeys } from '../api'
-import type { ApiKeys } from '../api'
 import type { ConnectionStatus } from '../types'
 
 interface AIModelsSectionProps {
@@ -33,8 +31,8 @@ const AIModelsSection: React.FC<AIModelsSectionProps> = ({
   settingsUnavailable = false
 }) => {
   const queryClient = useQueryClient()
-  const ollamaUrl = useAppStore((state) => state.ollamaUrl)
-  const setOllamaUrl = useAppStore((state) => state.setOllamaUrl)
+  const ollamaUrl = useAppStore(state => state.ollamaUrl)
+  const setOllamaUrl = useAppStore(state => state.setOllamaUrl)
   const { validateProvider } = useAIProvider()
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>({
     status: 'idle'
@@ -49,7 +47,7 @@ const AIModelsSection: React.FC<AIModelsSectionProps> = ({
         throw createQueryError(`Failed to save API keys: ${error}`, 'SETTINGS_SAVE')
       }
     },
-    onSuccess: (updatedKeys) => {
+    onSuccess: updatedKeys => {
       queryClient.setQueryData(queryKeys.settings.apiKeys(), updatedKeys)
     }
   })
@@ -103,7 +101,7 @@ const AIModelsSection: React.FC<AIModelsSectionProps> = ({
       className="border-border space-y-4 rounded-lg border p-6 scroll-mt-16"
     >
       <div className="border-b pb-2">
-        <h3 className="text-foreground text-lg font-semibold">AI Models</h3>
+        <h3 className="text-foreground text-sm font-semibold">AI models</h3>
         <p className="text-muted-foreground text-sm">
           Configure AI provider settings for script formatting
         </p>
@@ -119,6 +117,8 @@ const AIModelsSection: React.FC<AIModelsSectionProps> = ({
           <ApiKeyInput
             saveDisabled={settingsUnavailable}
             id="ollama-url-input"
+            inputType="text"
+            placeholder="http://localhost:11434"
             apiKey={ollamaUrl || 'http://localhost:11434'}
             setApiKey={handleOllamaUrlChange}
             onSave={handleSaveOllamaUrl}
@@ -127,12 +127,13 @@ const AIModelsSection: React.FC<AIModelsSectionProps> = ({
             <Button
               onClick={handleTestConnection}
               disabled={connectionStatus.status === 'testing'}
-              className="flex items-center gap-2 rounded border px-3 py-1"
+              variant="outline"
+              className="flex items-center gap-2"
             >
               {connectionStatus.status === 'testing' && (
                 <Loader2 className="h-4 w-4 animate-spin" />
               )}
-              {connectionStatus.status === 'testing' ? 'Testing...' : 'Test Connection'}
+              {connectionStatus.status === 'testing' ? 'Testing...' : 'Test connection'}
             </Button>
 
             {connectionStatus.status === 'success' && (

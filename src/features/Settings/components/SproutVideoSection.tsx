@@ -3,23 +3,20 @@
  *
  * SproutVideo API key input and save.
  */
-import { toast } from 'sonner'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { queryKeys, createQueryError } from '@shared/lib'
-import { logger } from '@shared/utils'
-import ApiKeyInput from '@shared/ui/ApiKeyInput'
-import { AlertTriangle } from 'lucide-react'
-import React, { useState } from 'react'
-
 import {
   SproutFolderIndexPanel,
   SproutFolderPicker,
-  useDefaultSproutFolder
+  useDefaultSproutFolder,
+  type SelectedSproutFolder
 } from '@features/Upload'
-import type { SelectedSproutFolder } from '@features/Upload'
-
-import { saveSettingsApiKeys } from '../api'
-import type { ApiKeys } from '../api'
+import { createQueryError, queryKeys } from '@shared/lib'
+import ApiKeyInput from '@shared/ui/ApiKeyInput'
+import { logger } from '@shared/utils'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { AlertTriangle } from 'lucide-react'
+import React, { useState } from 'react'
+import { toast } from 'sonner'
+import { saveSettingsApiKeys, type ApiKeys } from '../api'
 
 interface SproutVideoSectionProps {
   apiKeys: ApiKeys
@@ -54,7 +51,7 @@ const SproutVideoSection: React.FC<SproutVideoSectionProps> = ({
         throw createQueryError(`Failed to save API keys: ${error}`, 'SETTINGS_SAVE')
       }
     },
-    onSuccess: (updatedKeys) => {
+    onSuccess: updatedKeys => {
       queryClient.setQueryData(queryKeys.settings.apiKeys(), updatedKeys)
     }
   })
@@ -110,7 +107,7 @@ const SproutVideoSection: React.FC<SproutVideoSectionProps> = ({
       className="border-border space-y-4 rounded-lg border p-6 scroll-mt-16"
     >
       <div className="border-b pb-2">
-        <h3 className="text-foreground text-lg font-semibold">SproutVideo</h3>
+        <h3 className="text-foreground text-sm font-semibold">Sprout Video</h3>
         <p className="text-muted-foreground text-sm">
           Configure SproutVideo API for video hosting
         </p>

@@ -8,13 +8,13 @@
  * a file whose contents are merely unparseable rather than lost.
  */
 
-import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen } from '@testing-library/react'
 import React from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import SettingsPage from './SettingsPage'
 import * as api from '../api'
+import SettingsPage from './SettingsPage'
 
 vi.mock('../api', () => ({
   loadSettingsApiKeys: vi.fn(),
@@ -23,7 +23,7 @@ vi.mock('../api', () => ({
   directoryExists: vi.fn().mockResolvedValue(true)
 }))
 
-vi.mock('@shared/hooks', async (importOriginal) => {
+vi.mock('@shared/hooks', async importOriginal => {
   const actual = await importOriginal<typeof import('@shared/hooks')>()
   return { ...actual, useBreadcrumb: vi.fn() }
 })
@@ -49,6 +49,18 @@ vi.mock('./SproutVideoSection', () => stubSection('sprout'))
 vi.mock('./TrelloSection', () => stubSection('trello'))
 vi.mock('./KavanaghSection', () => stubSection('kavanagh'))
 
+// MotionSection is loaded lazily from @features/Motion
+vi.mock('@features/Motion', () => ({
+  MotionSection: (props: Record<string, unknown>) => {
+    sectionProps['motion'] = props
+    return (
+      <section data-testid="section-motion" id="motion">
+        <h2>Motion</h2>
+      </section>
+    )
+  }
+}))
+
 const SECTIONS = [
   'ai-models',
   'appearance',
@@ -64,10 +76,14 @@ function renderPage() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } }
   })
+  // The page reads the URL hash to name its section in the breadcrumb, so it
+  // needs a router around it.
   return render(
-    <QueryClientProvider client={queryClient}>
-      <SettingsPage />
-    </QueryClientProvider>
+    <MemoryRouter initialEntries={['/settings/general']}>
+      <QueryClientProvider client={queryClient}>
+        <SettingsPage />
+      </QueryClientProvider>
+    </MemoryRouter>
   )
 }
 
@@ -122,5 +138,18 @@ describe('SettingsPage - settings read failure (#166)', () => {
     for (const name of SAVING_SECTIONS) {
       expect(sectionProps[name]).toMatchObject({ settingsUnavailable: false })
     }
+  })
+
+  it('F5.2 shows a Motion section with id motion and heading Motion', async () => {
+    vi.mocked(api.loadSettingsApiKeys).mockResolvedValue({})
+
+    renderPage()
+
+    const section = await screen.findByTestId('section-motion', undefined, {
+      timeout: 5000
+    })
+    expect(section).toBeInTheDocument()
+    expect(section.id).toBe('motion')
+    expect(section.querySelector('h2')?.textContent).toBe('Motion')
   })
 })

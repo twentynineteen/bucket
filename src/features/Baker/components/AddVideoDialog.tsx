@@ -5,27 +5,14 @@
  */
 
 import {
-  AlertCircle,
-  AlertTriangle,
-  CheckCircle2,
-  Image as ImageIcon,
-  Loader2,
-  Plus,
-  Upload as UploadIcon
-} from 'lucide-react'
-import type { RefObject } from 'react'
-
-import type {
-  PosterframeTemplateId,
-  SelectedSproutFolder,
-  UploadMessage
-} from '@features/Upload'
-import {
   formatTransferredBytes,
+  hasColon,
   SproutFolderPicker,
-  TitleNamingGuide
+  TitleNamingGuide,
+  type PosterframeTemplateId,
+  type SelectedSproutFolder,
+  type UploadMessage
 } from '@features/Upload'
-
 import { Alert, AlertDescription } from '@shared/ui/alert'
 import { Button } from '@shared/ui/button'
 import { Checkbox } from '@shared/ui/checkbox'
@@ -48,32 +35,42 @@ import {
   SelectValue
 } from '@shared/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@shared/ui/tabs'
+import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+  Image as ImageIcon,
+  Loader2,
+  Plus,
+  Upload as UploadIcon
+} from 'lucide-react'
+import type { RefObject } from 'react'
 
 // Type definitions for grouped parameters
-export interface DialogState {
+interface DialogState {
   isOpen: boolean
   onOpenChange: (open: boolean) => void
   canAddVideo: boolean
 }
 
-export interface ModeState {
+interface ModeState {
   addMode: 'url' | 'upload'
   onTabChange: (value: string) => void
 }
 
-export interface FormData {
+interface FormData {
   url: string
   title: string
   thumbnailUrl: string
   sproutVideoId: string
 }
 
-export interface FormState {
+interface FormState {
   formData: FormData
   onFormFieldChange: (field: keyof FormData, value: string) => void
 }
 
-export interface UrlModeState {
+interface UrlModeState {
   onFetchDetails: () => void
   onAddVideo: () => void
   isFetchingVideo: boolean
@@ -81,7 +78,7 @@ export interface UrlModeState {
   fetchError: string | null
 }
 
-export interface UploadModeState {
+interface UploadModeState {
   selectedFile: string | null
   uploading: boolean
   progress: number
@@ -111,7 +108,7 @@ export interface UploadModeState {
   recentFolders: SelectedSproutFolder[]
 }
 
-export interface ErrorState {
+interface ErrorState {
   validationErrors: string[]
   addError: Error | null
 }
@@ -171,6 +168,10 @@ export function AddVideoDialog({
   posterFrame,
   posterFrameCanvasRef
 }: AddVideoDialogProps) {
+  // A colon breaks the Sprout embed code, so a title carrying one blocks
+  // submission on both tabs (#305). The same rule the standalone Upload page
+  // enforces via UploadSprout's titleHasColon.
+  const titleHasColon = hasColon(form.formData.title)
   // The poster frame step must finish before the dialog can be closed, so the
   // work can't be torn down halfway through (B5.2).
   const posterFrameWorking = posterFrame.enabled && posterFrame.status === 'working'
@@ -225,7 +226,9 @@ export function AddVideoDialog({
               <Button variant="outline" onClick={() => dialog.onOpenChange(false)}>
                 Cancel
               </Button>
-              <Button onClick={urlMode.onAddVideo}>Add Video</Button>
+              <Button onClick={urlMode.onAddVideo} disabled={titleHasColon}>
+                Add Video
+              </Button>
             </>
           ) : uploadMode.uploadSuccess ? (
             posterFrameSettled ? (
@@ -260,7 +263,8 @@ export function AddVideoDialog({
                   !uploadMode.selectedFile ||
                   !urlMode.hasApiKey ||
                   uploadMode.uploading ||
-                  posterFrameTextMissing
+                  posterFrameTextMissing ||
+                  titleHasColon
                 }
               >
                 {uploadMode.uploading ? (
@@ -299,7 +303,7 @@ function UrlEntryContent({
             id="video-url"
             placeholder="https://sproutvideo.com/videos/..."
             value={form.formData.url}
-            onChange={(e) => form.onFormFieldChange('url', e.target.value)}
+            onChange={e => form.onFormFieldChange('url', e.target.value)}
             className="flex-1"
           />
           <Button
@@ -316,7 +320,7 @@ function UrlEntryContent({
           </Button>
         </div>
         {!urlMode.hasApiKey && form.formData.url && (
-          <p className="text-warning text-xs">
+          <p className="text-warning-text text-xs">
             Sprout Video API key not configured. Go to Settings to add it.
           </p>
         )}
@@ -335,12 +339,12 @@ function UrlEntryContent({
           id="video-title"
           placeholder="Video title"
           value={form.formData.title}
-          onChange={(e) => form.onFormFieldChange('title', e.target.value)}
+          onChange={e => form.onFormFieldChange('title', e.target.value)}
           maxLength={200}
         />
         <TitleNamingGuide
           title={form.formData.title}
-          onTitleChange={(next) => form.onFormFieldChange('title', next)}
+          onTitleChange={next => form.onFormFieldChange('title', next)}
         />
       </div>
 
@@ -350,7 +354,7 @@ function UrlEntryContent({
           id="sprout-id"
           placeholder="abc123xyz"
           value={form.formData.sproutVideoId}
-          onChange={(e) => form.onFormFieldChange('sproutVideoId', e.target.value)}
+          onChange={e => form.onFormFieldChange('sproutVideoId', e.target.value)}
         />
       </div>
 
@@ -360,7 +364,7 @@ function UrlEntryContent({
           id="thumbnail-url"
           placeholder="https://..."
           value={form.formData.thumbnailUrl}
-          onChange={(e) => form.onFormFieldChange('thumbnailUrl', e.target.value)}
+          onChange={e => form.onFormFieldChange('thumbnailUrl', e.target.value)}
         />
       </div>
 
@@ -407,7 +411,7 @@ function PosterFrameContent({
         <Checkbox
           id="create-poster-frame"
           checked={posterFrame.enabled}
-          onCheckedChange={(checked) => posterFrame.onEnabledChange(checked === true)}
+          onCheckedChange={checked => posterFrame.onEnabledChange(checked === true)}
           disabled={!posterFrame.available}
         />
         <div className="flex-1">
@@ -415,7 +419,9 @@ function PosterFrameContent({
             Create branded poster frame
           </Label>
           {posterFrame.unavailableReason ? (
-            <p className="text-warning mt-1 text-xs">{posterFrame.unavailableReason}</p>
+            <p className="text-warning-text mt-1 text-xs">
+              {posterFrame.unavailableReason}
+            </p>
           ) : (
             <p className="text-muted-foreground mt-1 text-xs">
               Sets a branded thumbnail on Sprout Video instead of an auto-generated still.
@@ -430,7 +436,7 @@ function PosterFrameContent({
             <Label htmlFor="poster-frame-template">Template</Label>
             <Select
               value={posterFrame.template}
-              onValueChange={(value) =>
+              onValueChange={value =>
                 posterFrame.onTemplateChange(value as PosterframeTemplateId)
               }
             >
@@ -456,7 +462,7 @@ function PosterFrameContent({
                 </SelectValue>
               </SelectTrigger>
               <SelectContent className="max-h-[240px]">
-                {posterFrame.backgrounds.map((file) => (
+                {posterFrame.backgrounds.map(file => (
                   <SelectItem key={file} value={file}>
                     {file.split('/').pop()}
                   </SelectItem>
@@ -470,12 +476,12 @@ function PosterFrameContent({
             <Input
               id="poster-frame-text"
               value={posterFrame.text}
-              onChange={(event) => posterFrame.onTextChange(event.target.value)}
+              onChange={event => posterFrame.onTextChange(event.target.value)}
               maxLength={200}
               disabled={posterFrame.status === 'working'}
             />
             {posterFrame.text.trim().length === 0 ? (
-              <p className="text-warning text-xs">Poster frame text is required.</p>
+              <p className="text-warning-text text-xs">Poster frame text is required.</p>
             ) : (
               <p className="text-muted-foreground text-xs">
                 Taken from the last part of the video title. Edit it to change the
@@ -498,7 +504,7 @@ function PosterFrameContent({
           {/* A warning, not a block: the layout scales by height and still
               renders, but the design assumes 16:9 (issue #189 B4.2). */}
           {posterFrame.offAspect && (
-            <p role="alert" className="text-warning text-xs">
+            <p role="alert" className="text-warning-text text-xs">
               This background is not 16:9, so the title text may sit oddly on the final
               thumbnail.
             </p>
@@ -508,9 +514,7 @@ function PosterFrameContent({
             <Checkbox
               id="poster-frame-save-copy"
               checked={posterFrame.saveCopy}
-              onCheckedChange={(checked) =>
-                posterFrame.onSaveCopyChange(checked === true)
-              }
+              onCheckedChange={checked => posterFrame.onSaveCopyChange(checked === true)}
               disabled={posterFrame.status === 'working'}
             />
             <Label htmlFor="poster-frame-save-copy" className="cursor-pointer">
@@ -597,7 +601,7 @@ function UploadContent({
             id="upload-video-title"
             placeholder="Video title on Sprout Video"
             value={form.formData.title}
-            onChange={(e) => form.onFormFieldChange('title', e.target.value)}
+            onChange={e => form.onFormFieldChange('title', e.target.value)}
             maxLength={200}
             disabled={uploadMode.uploading || uploadMode.uploadSuccess}
           />
@@ -606,7 +610,7 @@ function UploadContent({
           </p>
           <TitleNamingGuide
             title={form.formData.title}
-            onTitleChange={(next) => form.onFormFieldChange('title', next)}
+            onTitleChange={next => form.onFormFieldChange('title', next)}
           />
         </div>
       )}
@@ -671,7 +675,10 @@ function UploadContent({
             still a choice (#225 UP-26).
           */}
           {uploadMode.stallWarning && (
-            <p role="status" className="text-warning flex items-start gap-1.5 text-xs">
+            <p
+              role="status"
+              className="text-warning-text flex items-start gap-1.5 text-xs"
+            >
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>{uploadMode.stallWarning}</span>
             </p>

@@ -4,7 +4,6 @@ import { useAppStore } from '@shared/store'
 import { logger } from '@shared/utils'
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
-
 import { listDirectory } from '../api'
 import {
   POSTERFRAME_TEMPLATES,
@@ -19,7 +18,7 @@ import {
  * different problems with different fixes, and telling the user the wrong one
  * sent them to Settings to re-enter a path that was already correct.
  */
-export type BackgroundFolderStatus =
+type BackgroundFolderStatus =
   /** Settings have not loaded yet, so we do not know what is configured. */
   | 'unknown'
   /** Settings could not be read, so the configured folder is unknowable. */
@@ -72,7 +71,7 @@ const cannotReadReason = (label: string, path: string) =>
 export function useBackgroundFolder(
   templateId: PosterframeTemplateId
 ): BackgroundFolderData {
-  const defaultFolder = useAppStore((state) =>
+  const defaultFolder = useAppStore(state =>
     templateId === 'rebrand'
       ? state.rebrandBackgroundFolder
       : state.defaultBackgroundFolder

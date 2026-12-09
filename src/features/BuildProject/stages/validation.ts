@@ -7,13 +7,10 @@
  * Compatible with XState v5 fromPromise actors.
  */
 
-import { fromPromise } from 'xstate'
-
 import { pathExists } from '../api'
 import {
   createStageFailure,
   createStageSuccess,
-  createValidationError,
   type StageConfig,
   type StageResult,
   type ValidationStageData
@@ -58,7 +55,7 @@ export interface ValidationInput {
 /**
  * Represents a single validation error
  */
-export interface ValidationError {
+interface ValidationError {
   /** Field or area that failed validation */
   field: 'files' | 'projectName' | 'outputPath' | 'cameraAssignments'
 
@@ -277,7 +274,7 @@ function validateCameraAssignments(
   }
 
   if (invalidAssignments.length > 0) {
-    const fileNames = invalidAssignments.map((a) => a.fileName).join(', ')
+    const fileNames = invalidAssignments.map(a => a.fileName).join(', ')
     return {
       field: 'cameraAssignments',
       message: `Invalid camera assignments found. Camera must be between 1 and ${numCameras}. Invalid files: ${fileNames}`,
@@ -340,7 +337,7 @@ export async function validateInputs(
 
     // If there are validation errors, return failure
     if (errors.length > 0) {
-      const errorMessages = errors.map((e) => e.message).join('; ')
+      const errorMessages = errors.map(e => e.message).join('; ')
       return createStageFailure('Validation', errorMessages, true, durationMs)
     }
 
@@ -410,22 +407,6 @@ export async function validateInputs(
  * })
  * ```
  */
-export const validationActor = fromPromise<
-  StageResult<ValidationResultData>,
-  ValidationInput
->(async ({ input }) => {
-  const result = await validateInputs(input)
-
-  // If validation failed, throw to trigger onError in XState.
-  if (!result.ok) {
-    throw createValidationError('validation', result.error.message, {
-      errors: result.error
-    })
-  }
-
-  return result
-})
-
 // =============================================================================
 // Default Stage Configuration
 // =============================================================================
@@ -472,5 +453,5 @@ export function getInvalidCameraAssignments(
   files: FileWithCamera[],
   numCameras: number
 ): FileWithCamera[] {
-  return files.filter((file) => file.camera < 1 || file.camera > numCameras)
+  return files.filter(file => file.camera < 1 || file.camera > numCameras)
 }

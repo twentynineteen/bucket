@@ -3,21 +3,22 @@
  * Issue #140 (B1.1, B1.3-B1.5, B2.2, B4.1-B4.3, B5.2, B5.3, B5.6, B7.1)
  */
 
+import { QueryClientProvider } from '@tanstack/react-query'
 import {
-  fireEvent,
   render as baseRender,
-  type RenderOptions,
-  screen
+  fireEvent,
+  screen,
+  type RenderOptions
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createTestQueryClient } from '@tests/utils/queryClientWrapper'
 import React from 'react'
 import { describe, expect, it, vi } from 'vitest'
-
-import { AddVideoDialog } from './AddVideoDialog'
-import type { AddVideoDialogProps, PosterFrameDialogState } from './AddVideoDialog'
-
-import { QueryClientProvider } from '@tanstack/react-query'
-import { createTestQueryClient } from '@tests/utils/queryClientWrapper'
+import {
+  AddVideoDialog,
+  type AddVideoDialogProps,
+  type PosterFrameDialogState
+} from './AddVideoDialog'
 
 /**
  * AddVideoDialog now renders SproutFolderPicker, which reads folder levels
@@ -643,5 +644,100 @@ describe('AddVideoDialog - title naming guide (#274)', () => {
     )
 
     expect(screen.getByText(/expected format/i)).toBeInTheDocument()
+  })
+})
+
+// ==========================================================================
+// Issue #305 - Baker Add Video dialog must block colon titles on both tabs,
+// mirroring the hard block the standalone Upload page already enforces.
+// ==========================================================================
+
+describe('AddVideoDialog - colon title blocks submission (#305)', () => {
+  it('disables the Upload and Add button when the title contains a colon', () => {
+    render(
+      <AddVideoDialog
+        {...baseProps({
+          form: {
+            formData: {
+              url: '',
+              title: 'Session 1: Intro',
+              thumbnailUrl: '',
+              sproutVideoId: ''
+            },
+            onFormFieldChange: vi.fn()
+          }
+        })}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: /upload and add/i })).toBeDisabled()
+  })
+
+  it('enables the Upload and Add button when the title has no colon', () => {
+    render(
+      <AddVideoDialog
+        {...baseProps({
+          form: {
+            formData: {
+              url: '',
+              title: 'AB123X - D Okafor - Core principles explained',
+              thumbnailUrl: '',
+              sproutVideoId: ''
+            },
+            onFormFieldChange: vi.fn()
+          }
+        })}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: /upload and add/i })).toBeEnabled()
+  })
+
+  it('disables the Add Video button on the URL tab when the title contains a colon', () => {
+    render(
+      <AddVideoDialog
+        {...baseProps({
+          mode: { addMode: 'url', onTabChange: vi.fn() },
+          form: {
+            formData: {
+              url: 'https://sproutvideo.com/videos/abc123',
+              title: 'Module: Overview',
+              thumbnailUrl: '',
+              sproutVideoId: ''
+            },
+            onFormFieldChange: vi.fn()
+          }
+        })}
+      />
+    )
+
+    // The footer's "Add Video" button (not the trigger) should be disabled
+    const buttons = screen.getAllByRole('button', { name: /add video/i })
+    // The last "Add Video" button in the footer is the submit action
+    const addButton = buttons[buttons.length - 1]
+    expect(addButton).toBeDisabled()
+  })
+
+  it('enables the Add Video button on the URL tab when the title has no colon', () => {
+    render(
+      <AddVideoDialog
+        {...baseProps({
+          mode: { addMode: 'url', onTabChange: vi.fn() },
+          form: {
+            formData: {
+              url: 'https://sproutvideo.com/videos/abc123',
+              title: 'AB123X - D Okafor - Module overview',
+              thumbnailUrl: '',
+              sproutVideoId: ''
+            },
+            onFormFieldChange: vi.fn()
+          }
+        })}
+      />
+    )
+
+    const buttons = screen.getAllByRole('button', { name: /add video/i })
+    const addButton = buttons[buttons.length - 1]
+    expect(addButton).toBeEnabled()
   })
 })

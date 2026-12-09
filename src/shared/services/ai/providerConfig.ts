@@ -11,7 +11,6 @@ import type { ProviderConfiguration } from '@shared/types'
 import { createNamespacedLogger } from '@shared/utils'
 import type { LanguageModel } from 'ai'
 import { createOllama } from 'ollama-ai-provider-v2'
-
 import type { ModelInfo, ProviderAdapter, ProviderRegistry } from './types'
 
 const logger = createNamespacedLogger('Ollama')
@@ -151,13 +150,13 @@ const ollamaAdapter: ProviderAdapter = {
 
       logger.log('Models fetched:', data.models?.length || 0)
 
-      return (data.models || []).map((model) => ({
+      return (data.models || []).map(model => ({
         id: model.name,
         name: model.name.replace(':latest', ''),
         size: String(model.size),
         contextLength: model.details?.parameter_size || 4096,
         // Tool calling support detection
-        supportsToolCalling: ['llama3', 'mistral', 'qwen'].some((name) =>
+        supportsToolCalling: ['llama3', 'mistral', 'qwen'].some(name =>
           model.name.toLowerCase().includes(name)
         ),
         supportsStreaming: true // All Ollama models support streaming
@@ -165,7 +164,8 @@ const ollamaAdapter: ProviderAdapter = {
     } catch (error) {
       logger.error('[Ollama] Failed to list models:', error)
       throw new Error(
-        `Failed to list Ollama models: ${error instanceof Error ? error.message : 'Unknown error'}`
+        `Failed to list Ollama models: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        { cause: error }
       )
     }
   }
@@ -307,7 +307,7 @@ providerRegistry.register(ollamaAdapter)
 // Default Configurations
 // ============================================================================
 
-export const DEFAULT_PROVIDER_CONFIGS: Record<string, Partial<ProviderConfiguration>> = {
+const DEFAULT_PROVIDER_CONFIGS: Record<string, Partial<ProviderConfiguration>> = {
   ollama: {
     serviceUrl: 'http://localhost:11434',
     connectionStatus: 'not-configured',
@@ -332,8 +332,4 @@ export function getDefaultConfig(providerId: string): ProviderConfiguration {
     timeout: defaults.timeout || 5 * SECONDS,
     ...defaults
   } as ProviderConfiguration
-}
-
-export function isProviderConfigured(config: ProviderConfiguration): boolean {
-  return config.connectionStatus === 'configured' && config.serviceUrl.length > 0
 }

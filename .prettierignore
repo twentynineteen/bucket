@@ -1,0 +1,9 @@
+# Prettier reads only the root .gitignore, so nested build output is listed here.
+src-tauri/target
+src-tauri/gen
+
+# Generated files
+CHANGELOG.md
+# Rust-generated bindings: a Rust test fails if they differ from the generator's output
+*.generated.ts
+.planning

@@ -1,37 +1,32 @@
 /**
  * Contract tests for @shared/lib barrel
  *
- * Verifies export shape and behavioral contracts for query infrastructure.
- * Note: Imports from specific sub-modules to avoid Tauri runtime dependencies
- * in query-client-config and prefetch-strategies.
+ * Verifies export shape and behavioral contracts for query infrastructure,
+ * imported through the barrel exactly as other modules consume it.
  */
 
-import { describe, expect, test } from 'vitest'
-
-// Import from sub-modules that don't require Tauri runtime
 import {
-  queryKeys,
-  invalidationRules,
-  createQueryKey,
-  isQueryKeyMatch,
-  getInvalidationQueries,
-  validateQueryKey,
-  createPaginatedQueryKey,
-  createTimeRangeQueryKey,
-  createUserScopedQueryKey
-} from '@shared/lib/query-keys'
-
-import {
-  QUERY_PROFILES,
-  createQueryOptions,
+  calculateProgress,
   createMutationOptions,
-  retryStrategies,
-  shouldRetry,
+  createPaginatedQueryKey,
+  createQueryClient,
+  createQueryError,
+  createQueryKey,
+  createQueryOptions,
+  createTimeRangeQueryKey,
+  createUserScopedQueryKey,
+  getInvalidationQueries,
   getRetryDelay,
   inferErrorType,
-  createQueryError,
-  calculateProgress
-} from '@shared/lib/query-utils'
+  invalidationRules,
+  isQueryKeyMatch,
+  QUERY_PROFILES,
+  queryKeys,
+  retryStrategies,
+  shouldRetry,
+  validateQueryKey
+} from '@shared/lib'
+import { describe, expect, test } from 'vitest'
 
 describe('@shared/lib barrel contract', () => {
   describe('shape: all expected exports exist', () => {
@@ -59,9 +54,9 @@ describe('@shared/lib barrel contract', () => {
       expect(calculateProgress).toBeTypeOf('function')
     })
 
-    // Note: barrel index.ts cannot be tested directly because it re-exports
-    // query-client-config.ts which depends on @tauri-apps/plugin-store (native runtime).
-    // Shape verification is done via sub-module imports above.
+    test('B2.1 exports createQueryClient', () => {
+      expect(createQueryClient).toBeTypeOf('function')
+    })
   })
 
   describe('behavior: query-keys factory', () => {
@@ -84,7 +79,7 @@ describe('@shared/lib barrel contract', () => {
     test('invalidationRules is a non-empty array with valid entries', () => {
       expect(Array.isArray(invalidationRules)).toBe(true)
       expect(invalidationRules.length).toBeGreaterThan(0)
-      invalidationRules.forEach((rule) => {
+      invalidationRules.forEach(rule => {
         expect(rule).toHaveProperty('trigger')
         expect(rule).toHaveProperty('invalidates')
         expect(rule).toHaveProperty('strategy')

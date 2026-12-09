@@ -7,13 +7,6 @@
  * collapse to headers with +/~/− counts.
  */
 
-import { AlertTriangle, CheckCircle, ChevronRight, Clock } from 'lucide-react'
-import React, { useEffect, useMemo, useState } from 'react'
-
-import { cn } from '@shared/utils'
-import type { BreadcrumbsPreview } from '../types'
-import { buildProjectChangeRows, sumChangeCounts } from '../utils/changeRows'
-
 import { Button } from '@shared/ui/button'
 import {
   Dialog,
@@ -23,9 +16,16 @@ import {
   DialogHeader,
   DialogTitle
 } from '@shared/ui/dialog'
+import { cn } from '@shared/utils'
+import { AlertTriangle, CheckCircle, ChevronRight, Clock } from 'lucide-react'
+import React, { useMemo, useState } from 'react'
+import type { BreadcrumbsPreview } from '../types'
+import {
+  buildProjectChangeRows,
+  sumChangeCounts,
+  type ProjectChangeRows
+} from '../utils/changeRows'
 import { ChangeCounts, ChangeDiffList } from './ChangeDiffList'
-
-import type { ProjectChangeRows } from '../utils/changeRows'
 
 // Above this many changed projects the dialog collapses to accordion headers
 const AUTO_EXPAND_THRESHOLD = 5
@@ -38,6 +38,8 @@ function confirmLabel(isLoading: boolean, changedCount: number): string {
 
 interface ProjectChangeBlockProps {
   projectName: string
+  /** Project folder; file rows are listed relative to it. */
+  projectPath: string
   changes: ProjectChangeRows
   isExpanded: boolean
   isRebuild: boolean
@@ -47,6 +49,7 @@ interface ProjectChangeBlockProps {
 
 const ProjectChangeBlock: React.FC<ProjectChangeBlockProps> = ({
   projectName,
+  projectPath,
   changes,
   isExpanded,
   isRebuild,
@@ -82,11 +85,56 @@ const ProjectChangeBlock: React.FC<ProjectChangeBlockProps> = ({
           rows={changes.rows}
           maintenanceFields={changes.maintenanceFields}
           note={note}
+          basePath={projectPath}
         />
       </div>
     )}
   </div>
 )
+
+// A stable default, so a missing prop does not look like new previews on every render
+const NO_PREVIEWS: BreadcrumbsPreview[] = []
+
+/**
+ * Which projects are expanded. Resets whenever the dialog opens or new
+ * previews arrive: every changed project expands when there are few enough,
+ * none otherwise. Adjusted during render rather than in an effect, so the
+ * dialog never paints the previous expansion first.
+ */
+function useExpandedProjects(
+  isOpen: boolean,
+  previews: BreadcrumbsPreview[],
+  changedPaths: string[]
+) {
+  const autoExpanded = () =>
+    changedPaths.length <= AUTO_EXPAND_THRESHOLD
+      ? new Set(changedPaths)
+      : new Set<string>()
+
+  const [expandedPaths, setExpandedPaths] = useState<Set<string>>(() =>
+    isOpen ? autoExpanded() : new Set()
+  )
+
+  const [expandedFor, setExpandedFor] = useState({ isOpen, previews })
+  if (expandedFor.isOpen !== isOpen || expandedFor.previews !== previews) {
+    setExpandedFor({ isOpen, previews })
+    if (isOpen) setExpandedPaths(autoExpanded())
+  }
+
+  const toggleProject = (projectPath: string) => {
+    setExpandedPaths(prev => {
+      const next = new Set(prev)
+      if (next.has(projectPath)) {
+        next.delete(projectPath)
+      } else {
+        next.add(projectPath)
+      }
+      return next
+    })
+  }
+
+  return { expandedPaths, toggleProject }
+}
 
 interface BatchUpdateConfirmationDialogProps {
   isOpen: boolean
@@ -106,13 +154,13 @@ export const BatchUpdateConfirmationDialog: React.FC<
   onClose,
   onConfirm,
   selectedProjects,
-  previews = [],
+  previews = NO_PREVIEWS,
   isLoading = false,
   invalidBreadcrumbsPaths = []
 }) => {
   const projectChanges = useMemo(
     () =>
-      previews.map((preview) => ({
+      previews.map(preview => ({
         projectPath: preview.detailedChanges?.projectPath ?? preview.updated.parentFolder,
         projectName: preview.detailedChanges?.projectName ?? preview.updated.projectTitle,
         changes: buildProjectChangeRows(preview)
@@ -121,41 +169,23 @@ export const BatchUpdateConfirmationDialog: React.FC<
   )
 
   const projectsWithChanges = useMemo(
-    () => projectChanges.filter((project) => project.changes.hasChanges),
+    () => projectChanges.filter(project => project.changes.hasChanges),
     [projectChanges]
   )
   const skippedCount = selectedProjects.length - projectsWithChanges.length
   const totals = useMemo(
-    () => sumChangeCounts(projectsWithChanges.map((project) => project.changes)),
+    () => sumChangeCounts(projectsWithChanges.map(project => project.changes)),
     [projectsWithChanges]
   )
   const hasChanges = projectsWithChanges.length > 0
   const estimatedDuration =
     selectedProjects.length > 10 ? '2-3 minutes' : 'Less than 1 minute'
 
-  const [expandedPaths, setExpandedPaths] = useState<Set<string>>(new Set())
-
-  useEffect(() => {
-    if (!isOpen) return
-    setExpandedPaths(
-      projectsWithChanges.length <= AUTO_EXPAND_THRESHOLD
-        ? new Set(projectsWithChanges.map((project) => project.projectPath))
-        : new Set()
-    )
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, previews])
-
-  const toggleProject = (projectPath: string) => {
-    setExpandedPaths((prev) => {
-      const next = new Set(prev)
-      if (next.has(projectPath)) {
-        next.delete(projectPath)
-      } else {
-        next.add(projectPath)
-      }
-      return next
-    })
-  }
+  const { expandedPaths, toggleProject } = useExpandedProjects(
+    isOpen,
+    previews,
+    projectsWithChanges.map(project => project.projectPath)
+  )
 
   const noteFor = (projectPath: string, isNewBreadcrumbs: boolean) => {
     if (invalidBreadcrumbsPaths.includes(projectPath)) {
@@ -173,7 +203,7 @@ export const BatchUpdateConfirmationDialog: React.FC<
         <DialogHeader>
           <DialogTitle className="flex items-center">
             {hasChanges ? (
-              <AlertTriangle className="text-warning mr-2 h-5 w-5" />
+              <AlertTriangle className="text-warning-text mr-2 h-5 w-5" />
             ) : (
               <CheckCircle className="text-success mr-2 h-5 w-5" />
             )}
@@ -212,7 +242,7 @@ export const BatchUpdateConfirmationDialog: React.FC<
               {/* Warning for large operations */}
               {selectedProjects.length > 20 && (
                 <div className="bg-warning/10 border-warning/20 rounded-lg border p-3">
-                  <div className="text-warning flex items-start">
+                  <div className="text-warning-text flex items-start">
                     <AlertTriangle className="mt-0.5 mr-2 h-4 w-4 flex-shrink-0" />
                     <div className="text-sm">
                       <strong>Large batch operation:</strong> You're updating{' '}
@@ -225,10 +255,11 @@ export const BatchUpdateConfirmationDialog: React.FC<
 
               {/* Per-project change blocks */}
               <div className="space-y-2.5">
-                {projectsWithChanges.map((project) => (
+                {projectsWithChanges.map(project => (
                   <ProjectChangeBlock
                     key={project.projectPath}
                     projectName={project.projectName}
+                    projectPath={project.projectPath}
                     changes={project.changes}
                     isExpanded={expandedPaths.has(project.projectPath)}
                     isRebuild={invalidBreadcrumbsPaths.includes(project.projectPath)}

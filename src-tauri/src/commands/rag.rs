@@ -416,8 +416,10 @@ fn cosine_similarity(a: &[f32], b: &[f32]) -> f32 {
 
 /// Convert BLOB to Vec<f32>
 fn blob_to_vec_f32(blob: &[u8]) -> Vec<f32> {
-    blob.chunks_exact(4)
-        .map(|chunk| f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]))
+    blob.as_chunks::<4>()
+        .0
+        .iter()
+        .map(|chunk| f32::from_le_bytes(*chunk))
         .collect()
 }
 
@@ -814,7 +816,7 @@ pub(crate) fn db_upload_example(
     // Insert embedding
     conn.execute(
         "INSERT INTO embeddings (script_id, embedding, dimension) VALUES (?, ?, ?)",
-        params![&new_id, &embedding_bytes, request.embedding.len()],
+        params![&new_id, &embedding_bytes, request.embedding.len() as i64],
     )
     .map_err(|e| format!("Failed to insert embedding: {}", e))?;
 

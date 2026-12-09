@@ -8,9 +8,9 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import * as trelloBarrel from '../index'
 
 // Mock the api layer (single mock point for all Trello I/O)
 vi.mock('../api', () => ({
@@ -31,7 +31,6 @@ vi.mock('../api', () => ({
   bakerAssociateTrelloCard: vi.fn().mockResolvedValue({}),
   bakerRemoveTrelloCard: vi.fn().mockResolvedValue({}),
   bakerFetchTrelloCardDetails: vi.fn().mockResolvedValue({}),
-  bakerReadBreadcrumbs: vi.fn().mockResolvedValue({}),
   askDialog: vi.fn().mockResolvedValue(true),
   confirmDialog: vi.fn().mockResolvedValue(true),
   openFileDialog: vi.fn().mockResolvedValue(null),
@@ -39,7 +38,7 @@ vi.mock('../api', () => ({
 }))
 
 // Mock shared dependencies
-vi.mock('@shared/constants/timing', async (importOriginal) => {
+vi.mock('@shared/constants/timing', async importOriginal => {
   const actual = await importOriginal<typeof import('@shared/constants/timing')>()
   return { ...actual }
 })
@@ -87,7 +86,7 @@ vi.mock('@shared/hooks', () => ({
 }))
 
 vi.mock('@shared/store', () => ({
-  useAppStore: vi.fn().mockImplementation((selector) => {
+  useAppStore: vi.fn().mockImplementation(selector => {
     const state = {
       trelloBoardId: '',
       setTrelloBoardId: vi.fn()
@@ -246,8 +245,6 @@ vi.mock('@features/Upload', () => ({
   })
 }))
 
-import * as trelloBarrel from '../index'
-
 // --- Shape Tests ---
 
 describe('Trello Barrel Exports - Shape', () => {
@@ -275,9 +272,12 @@ describe('Trello Barrel Exports - Shape', () => {
     'useTrelloVideoInfo',
     'useParsedTrelloDescription',
     'useBakerTrelloIntegration',
-    'useVideoLinksManager',
     'useBreadcrumbsTrelloCards',
-    'useTrelloSelfAssignment'
+    'useTrelloSelfAssignment',
+    // API functions (consumed by Baker's moved orchestration hooks, #308)
+    'addCardComment',
+    'fetchTrelloCardById',
+    'updateTrelloCard'
   ].sort()
 
   // Presence, not exhaustiveness: a caller breaks when a name it imports
@@ -320,7 +320,6 @@ describe('Trello Barrel Exports - Shape', () => {
     'useTrelloVideoInfo',
     'useParsedTrelloDescription',
     'useBakerTrelloIntegration',
-    'useVideoLinksManager',
     'useBreadcrumbsTrelloCards',
     'useTrelloSelfAssignment'
   ] as const
@@ -387,35 +386,7 @@ describe('useTrelloBoardId - Behavior', () => {
   })
 })
 
-describe('useVideoLinksManager - Behavior', () => {
-  it('returns expected interface shape', () => {
-    const { result } = renderHook(() =>
-      trelloBarrel.useVideoLinksManager({ projectPath: '/test/path' })
-    )
-
-    // Data
-    expect(result.current).toHaveProperty('videoLinks')
-    expect(result.current).toHaveProperty('isLoading')
-    expect(result.current).toHaveProperty('error')
-
-    // Form state
-    expect(result.current).toHaveProperty('formData')
-    expect(result.current).toHaveProperty('updateFormField')
-    expect(result.current).toHaveProperty('validationErrors')
-
-    // Handlers
-    expect(result.current).toHaveProperty('handleAddVideo')
-    expect(result.current).toHaveProperty('requestRemoveVideo')
-    expect(result.current).toHaveProperty('handleMoveUp')
-    expect(result.current).toHaveProperty('handleMoveDown')
-    expect(result.current).toHaveProperty('handleUploadAndAdd')
-    expect(result.current).toHaveProperty('handleTrelloCardUpdate')
-
-    // Computed
-    expect(result.current).toHaveProperty('hasApiKey')
-    expect(result.current).toHaveProperty('canAddVideo')
-  })
-})
+// useVideoLinksManager moved to Baker in #308; its shape test is there now.
 
 // --- No-Bypass Tests ---
 
@@ -431,7 +402,7 @@ describe('Trello Module - No Direct Plugin Imports', () => {
       if (entry.isDirectory()) {
         if (entry.name === '__contracts__' || entry.name === 'node_modules') continue
         files.push(...getFilesRecursive(fullPath, extensions))
-      } else if (extensions.some((ext) => entry.name.endsWith(ext))) {
+      } else if (extensions.some(ext => entry.name.endsWith(ext))) {
         files.push(fullPath)
       }
     }
@@ -440,11 +411,11 @@ describe('Trello Module - No Direct Plugin Imports', () => {
 
   it('all non-api.ts files have zero direct @tauri-apps imports', () => {
     const allFiles = getFilesRecursive(modulePath, ['.ts', '.tsx'])
-    const nonApiFiles = allFiles.filter((f) => !f.endsWith('/api.ts'))
+    const nonApiFiles = allFiles.filter(f => !f.endsWith('/api.ts'))
     for (const file of nonApiFiles) {
       const content = fs.readFileSync(file, 'utf-8')
       const lines = content.split('\n')
-      const tauriImports = lines.filter((line) => line.includes("from '@tauri-apps"))
+      const tauriImports = lines.filter(line => line.includes("from '@tauri-apps"))
       expect(tauriImports, `Found @tauri-apps import in ${file}`).toEqual([])
     }
   })

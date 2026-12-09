@@ -3,7 +3,7 @@
  * Displays the workflow progress steps
  */
 
-import type { WorkflowStep } from '../../../types'
+import type { WorkflowStep } from '@shared/types'
 import React from 'react'
 
 interface WorkflowIndicatorProps {

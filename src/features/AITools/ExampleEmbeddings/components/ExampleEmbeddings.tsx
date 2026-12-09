@@ -6,18 +6,17 @@
  * Refactored to align with Baker/BuildProject UI patterns.
  */
 
-import ErrorBoundary from '@shared/ui/layout/ErrorBoundary'
-import { Button } from '@shared/ui/button'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@shared/ui/tabs'
 import { useBreadcrumb } from '@shared/hooks'
-import { useExampleManagement } from '../hooks/useExampleManagement'
+import { Button } from '@shared/ui/button'
+import ErrorBoundary from '@shared/ui/layout/ErrorBoundary'
+import { PageHeader } from '@shared/ui/layout/PageHeader'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@shared/ui/tabs'
 import { AlertTriangle, Download, RefreshCw, Upload } from 'lucide-react'
 import React, { useState } from 'react'
 import { toast } from 'sonner'
-
 import { createDirectory, exportExampleDialog, writeTextToFile } from '../../api'
 import type { ExampleCategory, ExampleSource } from '../../types'
-
+import { useExampleManagement } from '../hooks/useExampleManagement'
 import { DeleteConfirm } from './DeleteConfirm'
 import { ExampleList } from './ExampleList'
 import { ReplaceDialog } from './ReplaceDialog'
@@ -44,13 +43,11 @@ const ExampleEmbeddingsContent: React.FC = () => {
 
   // Filter examples by source
   const filteredExamples =
-    filterSource === 'all'
-      ? examples
-      : examples.filter((ex) => ex.source === filterSource)
+    filterSource === 'all' ? examples : examples.filter(ex => ex.source === filterSource)
 
   // Count by source
-  const bundledCount = examples.filter((ex) => ex.source === 'bundled').length
-  const uploadedCount = examples.filter((ex) => ex.source === 'user-uploaded').length
+  const bundledCount = examples.filter(ex => ex.source === 'bundled').length
+  const uploadedCount = examples.filter(ex => ex.source === 'user-uploaded').length
 
   // Handle delete
   const handleDeleteClick = (id: string) => {
@@ -130,7 +127,7 @@ const ExampleEmbeddingsContent: React.FC = () => {
 
   // Handle download individual example
   const handleDownloadClick = async (id: string) => {
-    const example = examples.find((ex) => ex.id === id)
+    const example = examples.find(ex => ex.id === id)
     if (!example) return
 
     try {
@@ -203,21 +200,17 @@ const ExampleEmbeddingsContent: React.FC = () => {
     }
   }
 
-  const selectedExample = examples.find((ex) => ex.id === selectedExampleId)
+  const selectedExample = examples.find(ex => ex.id === selectedExampleId)
 
   return (
     <div className="h-full w-full overflow-x-hidden overflow-y-auto">
       <div className="w-full max-w-full pb-4">
         {/* Header */}
-        <div className="border-border bg-card/50 border-b px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-foreground text-2xl font-bold">Example Embeddings</h1>
-              <p className="text-muted-foreground mt-0.5 text-xs">
-                Manage script examples for AI-powered autocue formatting
-              </p>
-            </div>
-            <div className="flex gap-2">
+        <PageHeader
+          title="Example Embeddings"
+          description="Manage script examples for AI-powered autocue formatting"
+          actions={
+            <>
               <Button variant="outline" size="sm" onClick={handleDownloadAll}>
                 <Download className="mr-2 h-4 w-4" />
                 Download All
@@ -226,9 +219,9 @@ const ExampleEmbeddingsContent: React.FC = () => {
                 <Upload className="mr-2 h-4 w-4" />
                 Upload Example
               </Button>
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        />
 
         <div className="max-w-full space-y-4 px-6 py-4">
           {/* Example Library */}
@@ -243,7 +236,7 @@ const ExampleEmbeddingsContent: React.FC = () => {
               {/* Tabs for filtering */}
               <Tabs
                 value={filterSource}
-                onValueChange={(value) => setFilterSource(value as typeof filterSource)}
+                onValueChange={value => setFilterSource(value as typeof filterSource)}
               >
                 <TabsList>
                   <TabsTrigger value="all">All ({examples.length})</TabsTrigger>

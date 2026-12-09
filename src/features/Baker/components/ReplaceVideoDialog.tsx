@@ -5,13 +5,12 @@
  * Purely presentational: every value here is owned by useReplaceVideo. The
  * dialog is itself the confirmation for an irreversible replace, so it carries
  * the warning and there is no second modal on top of it.
+ *
+ * The prop types are defined in useReplaceVideo so the hook can return them
+ * directly and VideoLinksManager can spread them without re-mapping.
  */
 
-import { AlertCircle, AlertTriangle, FileVideo, Loader2, Replace } from 'lucide-react'
-
-import type { ReplaceUploadProgress, ReplaceUploadStatus } from '@features/Upload'
 import { formatTransferredBytes } from '@features/Upload'
-
 import { Alert, AlertDescription } from '@shared/ui/alert'
 import { Button } from '@shared/ui/button'
 import { Checkbox } from '@shared/ui/checkbox'
@@ -25,43 +24,10 @@ import {
 } from '@shared/ui/dialog'
 import { Label } from '@shared/ui/label'
 import { Progress } from '@shared/ui/progress'
+import { AlertCircle, AlertTriangle, FileVideo, Loader2, Replace } from 'lucide-react'
+import type { ReplaceVideoDialogProps } from '../hooks/useReplaceVideo'
 
-export type ReplacePosterMode = 'keep' | 'new'
-
-export interface ReplaceVideoUploadState {
-  selectedFile: string | null
-  onSelectFile: () => void
-  status: ReplaceUploadStatus
-  progress: ReplaceUploadProgress
-  error: string | null
-  onCancel: () => void
-}
-
-export interface ReplaceVideoTrelloState {
-  /** False when the project has no cards or Trello is not configured */
-  available: boolean
-  enabled: boolean
-  onEnabledChange: (enabled: boolean) => void
-  cards: Array<{ cardId: string; title: string; boardName?: string }>
-  selectedCardIds: string[]
-  onToggleCard: (cardId: string) => void
-  text: string
-  onTextChange: (text: string) => void
-  validationMessage: string | null
-}
-
-export interface ReplaceVideoDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  /** Title of the video whose file is being replaced */
-  videoTitle: string
-  upload: ReplaceVideoUploadState
-  posterMode: ReplacePosterMode
-  onPosterModeChange: (mode: ReplacePosterMode) => void
-  trello: ReplaceVideoTrelloState
-  canSubmit: boolean
-  onConfirm: () => void
-}
+export type { ReplaceVideoDialogProps }
 
 export function ReplaceVideoDialog({
   open,
@@ -81,14 +47,9 @@ export function ReplaceVideoDialog({
   const percent = Math.round(upload.progress.percentage)
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        // Closing mid-transfer would leave Rust streaming with nothing watching it
-        if (!next && transferring) return
-        onOpenChange(next)
-      }}
-    >
+    // The close guard (block close during transfer) lives in the hook's
+    // handleOpenChange, so the dialog passes onOpenChange straight through.
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent hideClose={transferring}>
         <DialogHeader>
           <DialogTitle>Replace video</DialogTitle>
@@ -122,7 +83,7 @@ export function ReplaceVideoDialog({
                 <span className="text-muted-foreground text-sm">No file chosen</span>
               )}
             </div>
-            <p className="text-warning flex items-start gap-2 text-xs">
+            <p className="text-warning-text flex items-start gap-2 text-xs">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
                 The current file on Sprout Video will be permanently replaced. Embed and
@@ -167,7 +128,7 @@ export function ReplaceVideoDialog({
                 <Checkbox
                   id="replace-trello-comment"
                   checked={trello.enabled}
-                  onCheckedChange={(checked) => trello.onEnabledChange(checked === true)}
+                  onCheckedChange={checked => trello.onEnabledChange(checked === true)}
                   disabled={transferring}
                 />
                 <Label htmlFor="replace-trello-comment" className="cursor-pointer">
@@ -178,7 +139,7 @@ export function ReplaceVideoDialog({
               {trello.enabled && (
                 <div className="space-y-3 pl-6">
                   <div className="space-y-2">
-                    {trello.cards.map((card) => {
+                    {trello.cards.map(card => {
                       const id = `replace-trello-card-${card.cardId}`
                       return (
                         <div key={card.cardId} className="flex items-start gap-2">
@@ -206,7 +167,7 @@ export function ReplaceVideoDialog({
                     <textarea
                       id="replace-trello-text"
                       value={trello.text}
-                      onChange={(event) => trello.onTextChange(event.target.value)}
+                      onChange={event => trello.onTextChange(event.target.value)}
                       rows={3}
                       maxLength={1000}
                       disabled={transferring}
@@ -215,7 +176,9 @@ export function ReplaceVideoDialog({
                   </div>
 
                   {trello.validationMessage && (
-                    <p className="text-warning text-xs">{trello.validationMessage}</p>
+                    <p className="text-warning-text text-xs">
+                      {trello.validationMessage}
+                    </p>
                   )}
                 </div>
               )}

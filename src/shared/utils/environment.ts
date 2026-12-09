@@ -12,7 +12,6 @@
  */
 
 import { isTauri } from '@tauri-apps/api/core'
-
 import { logger } from './logger'
 
 let hasWarnedMissingRuntime = false
@@ -26,7 +25,7 @@ let hasWarnedMissingRuntime = false
  * runs inside the webview, so this branch cannot be reached in production.
  */
 export function isTauriRuntime(): boolean {
-  let present = false
+  let present: boolean
 
   try {
     present = isTauri()

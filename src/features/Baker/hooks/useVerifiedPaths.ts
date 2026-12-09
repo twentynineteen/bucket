@@ -12,10 +12,9 @@
  * to prevent.
  */
 
+import { queryKeys } from '@shared/lib'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-
-import { queryKeys } from '@shared/lib'
 import { pathsExist } from '../api'
 
 export interface VerifiedPaths {
@@ -28,13 +27,14 @@ export interface VerifiedPaths {
 }
 
 export function useVerifiedPaths(paths: string[]): VerifiedPaths {
+  // Keyed on the list's contents, not its identity: callers build the array
+  // inline on every render, so depending on identity would rebuild the query
+  // key - and refetch - on every render. NUL cannot occur in a path, so it is
+  // a safe separator.
+  const pathsKey = paths.join('\0')
   const unique = useMemo(
-    () => [...new Set(paths.filter((path) => !!path))],
-    // Derived from the list's contents, not its identity. Callers build the
-    // array inline from breadcrumbs on every render, so depending on identity
-    // would rebuild the query key - and refetch - on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [paths.join('\n')]
+    () => [...new Set(pathsKey.split('\0').filter(path => !!path))],
+    [pathsKey]
   )
 
   const { data } = useQuery({
@@ -54,7 +54,7 @@ export function useVerifiedPaths(paths: string[]): VerifiedPaths {
     () => ({
       isPresent: (path: string) => data?.get(path),
       missingCount: data
-        ? [...data.values()].filter((present) => !present).length
+        ? [...data.values()].filter(present => !present).length
         : undefined,
       probedCount: unique.length
     }),

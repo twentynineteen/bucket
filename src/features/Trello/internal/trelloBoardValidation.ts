@@ -21,7 +21,7 @@ export function validateBoardAccess(
     return false
   }
 
-  return availableBoards.some((board) => board.id === boardId)
+  return availableBoards.some(board => board.id === boardId)
 }
 
 /**
@@ -43,18 +43,8 @@ export function categorizeBoardStatus(
     return 'inaccessible'
   }
 
-  const isAccessible = boards.some((board) => board.id === boardId)
+  const isAccessible = boards.some(board => board.id === boardId)
   return isAccessible ? 'accessible' : 'inaccessible'
-}
-
-/**
- * Finds a board by ID in the available boards list
- */
-export function findBoardById(
-  boardId: string,
-  boards: TrelloBoard[]
-): TrelloBoard | undefined {
-  return boards.find((board) => board.id === boardId)
 }
 
 /**
@@ -95,7 +85,7 @@ export function formatBoardDisplayName(board: TrelloBoard): string {
 /**
  * Gets the appropriate icon for a board's visibility level
  */
-export function getVisibilityIcon(permissionLevel: string): string {
+function getVisibilityIcon(permissionLevel: string): string {
   switch (permissionLevel) {
     case 'private':
       return '\uD83D\uDD12'

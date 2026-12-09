@@ -19,8 +19,12 @@
  * more than it saved the first time a real failure appeared.
  */
 
-import { useKavanaghAvailability, useKavanaghCheck } from '@features/Kavanagh'
-import type { KavanaghCheckReport, KavanaghError } from '@features/Kavanagh'
+import {
+  useKavanaghAvailability,
+  useKavanaghCheck,
+  type KavanaghCheckReport,
+  type KavanaghError
+} from '@features/Kavanagh'
 import { useApiKeys } from '@shared/hooks'
 import { logger } from '@shared/utils'
 import React from 'react'
@@ -59,7 +63,7 @@ function savePreferences(preferences: KavanaghUploadPreferences): void {
 }
 
 /** Why an upload is being held back. */
-export interface KavanaghBlock {
+interface KavanaghBlock {
   /** The report behind the block, or null when the run never produced one. */
   report: KavanaghCheckReport | null
   /** Set when the run could not judge the video at all (B7.4). */

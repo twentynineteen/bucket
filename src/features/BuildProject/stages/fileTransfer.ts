@@ -7,38 +7,28 @@
  * Compatible with XState v5 fromPromise actors and the Tauri event system.
  */
 import { fromPromise } from 'xstate'
-
 import {
   cancelFileTransfer,
   listenFileTransferComplete,
   listenFileTransferProgress,
   transferFilesWithProgress
 } from '../api'
-import type {
-  FileTransferItem,
-  FileTransferProgressHandler,
-  FileTransferStageData,
-  StageConfig,
-  StageResult
-} from '../types'
 import {
   BuildProjectError,
   createStageFailure,
   createStageSuccess,
   DEFAULT_STAGE_CONFIGS,
-  ErrorKind
+  ErrorKind,
+  type FileTransferItem,
+  type FileTransferProgressHandler,
+  type FileTransferStageData,
+  type StageConfig,
+  type StageResult
 } from '../types'
 
 // =============================================================================
 // Types
 // =============================================================================
-
-/**
- * Transfer payload shapes live with the other event types, next to the
- * `FileTransferProgress` payload they arrive with. Re-exported here because
- * this module's public surface has always included them.
- */
-export type { FileTransferItem, TransferCompleteEvent, TransferRequest } from '../types'
 
 /** An unlisten handle, as returned by the api.ts event wrappers. */
 type UnlistenFn = () => void
@@ -57,18 +47,6 @@ export interface TransferFilesOptions {
   config?: Partial<StageConfig>
 }
 
-/**
- * Result from initiating a transfer operation
- */
-export interface TransferOperationHandle {
-  /** Operation ID for tracking */
-  operationId: string
-  /** Promise that resolves when transfer completes */
-  completion: Promise<StageResult<FileTransferStageData>>
-  /** Function to cancel the transfer */
-  cancel: () => Promise<boolean>
-}
-
 // =============================================================================
 // Constants
 // =============================================================================
@@ -81,76 +59,87 @@ const DEFAULT_STALL_TIMEOUT_MS = 30000
 // =============================================================================
 
 /**
+ * Known transfer error patterns. The first match wins; order matters.
+ */
+const TRANSFER_ERROR_MATCHERS: ReadonlyArray<{
+  test: (lower: string) => boolean
+  kind: ErrorKind
+  code: string
+  recoverable: boolean
+  /** Whether this error kind carries the file path as context. */
+  includePathContext: boolean
+  getMessage: (original: string, filePath?: string) => string
+}> = [
+  {
+    test: s => s.includes('not found') || s.includes('does not exist'),
+    kind: ErrorKind.NotFound,
+    code: 'FILE_NOT_FOUND',
+    recoverable: false,
+    includePathContext: true,
+    getMessage: (orig, fp) => (fp ? `File not found: ${fp}` : orig)
+  },
+  {
+    test: s =>
+      s.includes('no space') ||
+      s.includes('disk full') ||
+      s.includes('insufficient space'),
+    kind: ErrorKind.InsufficientSpace,
+    code: 'DISK_FULL',
+    recoverable: false,
+    includePathContext: true,
+    getMessage: () => 'Not enough disk space to complete the transfer'
+  },
+  {
+    test: s => s.includes('cancelled') || s.includes('canceled'),
+    kind: ErrorKind.Cancelled,
+    code: 'CANCELLED',
+    recoverable: false,
+    includePathContext: false,
+    getMessage: orig => orig
+  },
+  {
+    test: s => s.includes('stall') || s.includes('timed out'),
+    kind: ErrorKind.Timeout,
+    code: 'STALLED',
+    recoverable: true,
+    includePathContext: true,
+    getMessage: (orig, fp) => (fp ? `Transfer stalled for file: ${fp}` : orig)
+  },
+  {
+    test: s => s.includes('permission') || s.includes('access denied'),
+    kind: ErrorKind.Permission,
+    code: 'PERMISSION_DENIED',
+    recoverable: false,
+    includePathContext: true,
+    getMessage: (orig, fp) => (fp ? `Permission denied: ${fp}` : orig)
+  }
+]
+
+/**
  * Maps error messages from the Rust backend to BuildProjectError instances
  */
 function mapTransferError(errorMessage: string, filePath?: string): BuildProjectError {
   const lowerError = errorMessage.toLowerCase()
+  const pathContext = filePath ? { path: filePath } : undefined
 
-  // File not found
-  if (lowerError.includes('not found') || lowerError.includes('does not exist')) {
+  const match = TRANSFER_ERROR_MATCHERS.find(m => m.test(lowerError))
+  if (match) {
     return new BuildProjectError(
-      ErrorKind.NotFound,
+      match.kind,
       'file-transfer',
-      filePath ? `File not found: ${filePath}` : errorMessage,
-      false,
-      { code: 'FILE_NOT_FOUND', context: filePath ? { path: filePath } : undefined }
-    )
-  }
-
-  // Disk full / insufficient space
-  if (
-    lowerError.includes('no space') ||
-    lowerError.includes('disk full') ||
-    lowerError.includes('insufficient space')
-  ) {
-    return new BuildProjectError(
-      ErrorKind.InsufficientSpace,
-      'file-transfer',
-      'Not enough disk space to complete the transfer',
-      false,
-      { code: 'DISK_FULL', context: filePath ? { path: filePath } : undefined }
-    )
-  }
-
-  // Cancelled
-  if (lowerError.includes('cancelled') || lowerError.includes('canceled')) {
-    return new BuildProjectError(
-      ErrorKind.Cancelled,
-      'file-transfer',
-      errorMessage,
-      false,
+      match.getMessage(errorMessage, filePath),
+      match.recoverable,
       {
-        code: 'CANCELLED'
+        code: match.code,
+        context: match.includePathContext ? pathContext : undefined
       }
-    )
-  }
-
-  // Stalled
-  if (lowerError.includes('stall') || lowerError.includes('timed out')) {
-    return new BuildProjectError(
-      ErrorKind.Timeout,
-      'file-transfer',
-      filePath ? `Transfer stalled for file: ${filePath}` : errorMessage,
-      true,
-      { code: 'STALLED', context: filePath ? { path: filePath } : undefined }
-    )
-  }
-
-  // Permission denied
-  if (lowerError.includes('permission') || lowerError.includes('access denied')) {
-    return new BuildProjectError(
-      ErrorKind.Permission,
-      'file-transfer',
-      filePath ? `Permission denied: ${filePath}` : errorMessage,
-      false,
-      { code: 'PERMISSION_DENIED', context: filePath ? { path: filePath } : undefined }
     )
   }
 
   // Generic I/O error
   return new BuildProjectError(ErrorKind.IO, 'file-transfer', errorMessage, true, {
     code: 'IO_ERROR',
-    context: filePath ? { path: filePath } : undefined
+    context: pathContext
   })
 }
 
@@ -252,19 +241,19 @@ export async function transferFiles(
         stallTimeoutId = setTimeout(checkStall, 5000)
 
         // Listen for progress events
-        listenFileTransferProgress((event) => {
+        listenFileTransferProgress(event => {
           if (event.payload.operationId === operationId) {
             lastProgressTime = Date.now()
             onProgress?.(event.payload)
           }
         })
-          .then((unlisten) => {
+          .then(unlisten => {
             unlisteners.push(unlisten)
           })
           .catch(reject)
 
         // Listen for completion event
-        listenFileTransferComplete((event) => {
+        listenFileTransferComplete(event => {
           if (event.payload.operationId === operationId) {
             const duration = performance.now() - startTime
 
@@ -289,7 +278,7 @@ export async function transferFiles(
             }
           }
         })
-          .then((unlisten) => {
+          .then(unlisten => {
             unlisteners.push(unlisten)
           })
           .catch(reject)
@@ -308,7 +297,7 @@ export async function transferFiles(
                   )
                 )
               })
-              .catch((err) => {
+              .catch(err => {
                 resolve(
                   createStageFailure(
                     ErrorKind.Cancelled,
@@ -370,203 +359,6 @@ export async function transferFiles(
     for (const unlisten of unlisteners) {
       unlisten()
     }
-  }
-}
-
-// =============================================================================
-// Advanced Transfer Handle API
-// =============================================================================
-
-/**
- * Initiates a file transfer and returns a handle for tracking and cancellation.
- *
- * This function provides more control over the transfer operation compared to
- * the simple `transferFiles` function. It returns immediately with an operation
- * handle that can be used to cancel the transfer or await its completion.
- *
- * @param options - Transfer options
- * @returns Transfer operation handle with operationId, completion promise, and cancel function
- *
- * @example
- * ```ts
- * const handle = await startTransfer({
- *   files: [{ source: '/src/video.mp4', destination: '/dest/video.mp4' }],
- *   onProgress: (p) => updateUI(p.percentage)
- * })
- *
- * console.log(`Started transfer: ${handle.operationId}`)
- *
- * // Later, if user clicks cancel:
- * await handle.cancel()
- *
- * // Or wait for completion:
- * const result = await handle.completion
- * ```
- */
-export async function startTransfer(
-  options: TransferFilesOptions
-): Promise<TransferOperationHandle> {
-  const { files, onProgress, config } = options
-  const mergedConfig = { ...DEFAULT_STAGE_CONFIGS['file-transfer'], ...config }
-  const startTime = performance.now()
-
-  // Validate input
-  if (!files || files.length === 0) {
-    throw new BuildProjectError(
-      ErrorKind.Validation,
-      'file-transfer',
-      'No files provided for transfer',
-      false
-    )
-  }
-
-  // Initiate the transfer
-  const operationId = await transferFilesWithProgress({ files })
-
-  let progressUnlisten: UnlistenFn | null = null
-  let completeUnlisten: UnlistenFn | null = null
-  let stallTimeoutId: ReturnType<typeof setTimeout> | null = null
-  let lastProgressTime = Date.now()
-  let resolved = false
-
-  // Create completion promise
-  const completion = new Promise<StageResult<FileTransferStageData>>((resolve) => {
-    const cleanup = () => {
-      if (stallTimeoutId) clearTimeout(stallTimeoutId)
-      progressUnlisten?.()
-      completeUnlisten?.()
-    }
-
-    const resolveOnce = (result: StageResult<FileTransferStageData>) => {
-      if (!resolved) {
-        resolved = true
-        cleanup()
-        resolve(result)
-      }
-    }
-
-    // Stall detection
-    const checkStall = () => {
-      if (resolved) return
-      const timeSinceLastProgress = Date.now() - lastProgressTime
-      if (timeSinceLastProgress > DEFAULT_STALL_TIMEOUT_MS) {
-        cancelFileTransfer(operationId).catch(() => {})
-        resolveOnce(
-          createStageFailure(
-            ErrorKind.Timeout,
-            'File transfer stalled - no progress for 30 seconds',
-            true,
-            performance.now() - startTime
-          )
-        )
-      } else {
-        stallTimeoutId = setTimeout(checkStall, 5000)
-      }
-    }
-    stallTimeoutId = setTimeout(checkStall, 5000)
-
-    // Progress listener
-    listenFileTransferProgress((event) => {
-      if (event.payload.operationId === operationId) {
-        lastProgressTime = Date.now()
-        onProgress?.(event.payload)
-      }
-    })
-      .then((unlisten) => {
-        progressUnlisten = unlisten
-      })
-      .catch((err) => {
-        resolveOnce(
-          createStageFailure(
-            ErrorKind.Unknown,
-            `Failed to listen for progress: ${err}`,
-            false,
-            performance.now() - startTime
-          )
-        )
-      })
-
-    // Completion listener
-    listenFileTransferComplete((event) => {
-      if (event.payload.operationId === operationId) {
-        const duration = performance.now() - startTime
-
-        if (event.payload.success) {
-          resolveOnce(
-            createStageSuccess<FileTransferStageData>(
-              {
-                filesTransferred: event.payload.filesTransferred,
-                totalBytes: 0,
-                destinationFolder: ''
-              },
-              duration
-            )
-          )
-        } else {
-          const error = mapTransferError(event.payload.error || 'Unknown transfer error')
-          resolveOnce(
-            createStageFailure(error.kind, error.message, error.recoverable, duration)
-          )
-        }
-      }
-    })
-      .then((unlisten) => {
-        completeUnlisten = unlisten
-      })
-      .catch((err) => {
-        resolveOnce(
-          createStageFailure(
-            ErrorKind.Unknown,
-            `Failed to listen for completion: ${err}`,
-            false,
-            performance.now() - startTime
-          )
-        )
-      })
-
-    // Timeout handling
-    if (mergedConfig.timeout > 0) {
-      setTimeout(() => {
-        cancelFileTransfer(operationId).catch(() => {})
-        resolveOnce(
-          createStageFailure(
-            ErrorKind.Timeout,
-            `Transfer timed out after ${mergedConfig.timeout}ms`,
-            true,
-            performance.now() - startTime
-          )
-        )
-      }, mergedConfig.timeout)
-    }
-  })
-
-  // Cancel function
-  const cancel = async (): Promise<boolean> => {
-    try {
-      return await cancelFileTransfer(operationId)
-    } catch {
-      return false
-    }
-  }
-
-  return {
-    operationId,
-    completion,
-    cancel
-  }
-}
-
-/**
- * Cancels an in-progress file transfer operation.
- *
- * @param operationId - The operation ID to cancel
- * @returns true if cancellation was signalled, false if operation not found
- */
-export async function cancelTransfer(operationId: string): Promise<boolean> {
-  try {
-    return await cancelFileTransfer(operationId)
-  } catch {
-    return false
   }
 }
 
@@ -681,19 +473,6 @@ export function createTransferItems(
     source: file.path,
     destination: `${projectFolder}/Footage/Camera ${camera}/${file.name}`
   }))
-}
-
-/**
- * Estimates total transfer size from file items.
- * Note: This requires filesystem access and may not be accurate for all cases.
- *
- * @param files - Array of file transfer items
- * @returns Estimated total bytes (0 if cannot be determined)
- */
-export function estimateTransferSize(files: FileTransferItem[]): number {
-  // This would need filesystem access to get actual sizes
-  // For now, return 0 as estimation requires Tauri backend
-  return files.length > 0 ? 0 : 0
 }
 
 /**

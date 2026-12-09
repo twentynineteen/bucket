@@ -1,11 +1,8 @@
 import { appStore } from '@shared/store'
 import { SproutUploadResponse } from '@shared/types'
-import type { SelectedSproutFolder } from '../types'
+import { logger } from '@shared/utils'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-
-import { logger } from '@shared/utils'
-
 import {
   cancelUpload as cancelUploadCommand,
   getVideoDuration,
@@ -13,6 +10,7 @@ import {
   uploadVideo
 } from '../api'
 import { awaitUploadOutcome } from '../internal/awaitUploadOutcome'
+import type { SelectedSproutFolder } from '../types'
 
 interface UseFileUploadReturn {
   selectedFile: string | null
@@ -73,8 +71,8 @@ export const useFileUpload = (): UseFileUploadReturn => {
       // hasn't finished processing at Trello-update time. Non-fatal.
       setLocalDuration(null)
       getVideoDuration(file)
-        .then((duration) => setLocalDuration(duration))
-        .catch((error) => {
+        .then(duration => setLocalDuration(duration))
+        .catch(error => {
           logger.warn('Could not read local video duration:', error)
           setLocalDuration(null)
         })
@@ -129,10 +127,9 @@ export const useFileUpload = (): UseFileUploadReturn => {
     try {
       // Waits for a terminal event -- complete, error or cancelled -- backed by a
       // liveness deadline that follows the transfer's progress rather than the
-      // wall clock (see awaitUploadOutcome). Events are accepted permissively
-      // until the backend names the operation, as this hook always has: it only
-      // ever starts one upload, and any earlier one has already emitted its
-      // single terminal event and been deregistered (#150 UP-11).
+      // wall clock (see awaitUploadOutcome). Events arriving before the backend
+      // names the operation are buffered and replayed once the id is known, so a
+      // zombie operation's terminal event cannot be mistaken for this one's (#307).
       const outcome = await awaitUploadOutcome({
         start: () =>
           uploadVideo(
@@ -141,8 +138,7 @@ export const useFileUpload = (): UseFileUploadReturn => {
             destination?.id ?? null,
             title?.trim() || null
           ),
-        beforeIdKnown: 'accept',
-        onOperationId: (registeredOperationId) => {
+        onOperationId: registeredOperationId => {
           operationIdRef.current = registeredOperationId
         }
       })

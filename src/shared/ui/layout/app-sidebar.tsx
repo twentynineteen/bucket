@@ -1,26 +1,27 @@
-import { NavMain } from './nav-main'
-import { NavUser } from './nav-user'
-import { TeamSwitcher } from './team-switcher'
-import { ThemeToggle } from '@shared/ui/theme/theme-toggle'
+import { useUsername } from '@shared/hooks'
+import { useMacOSEffects } from '@shared/hooks/useMacOSEffects'
+import { useUpdateManager } from '@shared/hooks/useUpdateManager'
 import { Sidebar, SidebarRail } from '@shared/ui/sidebar/Sidebar'
 import {
   SidebarContent,
   SidebarFooter,
   SidebarHeader
 } from '@shared/ui/sidebar/SidebarLayout'
-import { UpdateDialog } from './UpdateDialog'
-import { useMacOSEffects } from '@shared/hooks/useMacOSEffects'
-import { useUpdateManager } from '@shared/hooks/useUpdateManager'
-import { useUsername } from '@shared/hooks'
+import { ThemeToggle } from '@shared/ui/theme/theme-toggle'
 import {
   Clapperboard,
   FileText,
   HardDriveUpload,
   Puzzle,
   Save,
-  Settings
+  Settings,
+  Sparkles
 } from 'lucide-react'
 import * as React from 'react'
+import { NavMain } from './nav-main'
+import { NavUser } from './nav-user'
+import { TeamSwitcher } from './team-switcher'
+import { UpdateDialog } from './UpdateDialog'
 
 // This is sample data. User data is located just before function return statement
 const data = {
@@ -36,7 +37,6 @@ const data = {
       title: 'Ingest footage',
       url: '/ingest/build',
       icon: Save,
-      isActive: true,
       items: [
         {
           title: 'Build a project',
@@ -52,7 +52,6 @@ const data = {
       title: 'AI tools',
       url: '/ai-tools/script-formatter',
       icon: FileText,
-      isActive: false,
       items: [
         {
           title: 'Autocue script formatter',
@@ -65,10 +64,20 @@ const data = {
       ]
     },
     {
+      title: 'Motion graphics',
+      url: '/motion/marketplace',
+      icon: Sparkles,
+      items: [
+        {
+          title: 'Marketplace',
+          url: '/motion/marketplace'
+        }
+      ]
+    },
+    {
       title: 'Upload content',
       url: '/upload/sprout',
       icon: HardDriveUpload,
-      isActive: false,
       items: [
         {
           title: 'Sprout video',
@@ -91,10 +100,9 @@ const data = {
       ]
     },
     {
-      title: 'Premiere Plugins',
+      title: 'Premiere plugins',
       url: '/premiere/premiere-plugins',
       icon: Puzzle,
-      isActive: false,
       items: [
         {
           title: 'Premiere Plugin Manager',
@@ -106,14 +114,9 @@ const data = {
       title: 'Settings',
       url: '/settings/general',
       icon: Settings,
-      isActive: false,
       items: [
         {
-          title: 'General',
-          url: '/settings/general'
-        },
-        {
-          title: 'AI Models',
+          title: 'AI models',
           url: '/settings/general#ai-models'
         },
         {
@@ -125,7 +128,7 @@ const data = {
           url: '/settings/general#backgrounds'
         },
         {
-          title: 'SproutVideo',
+          title: 'Sprout Video',
           url: '/settings/general#sproutvideo'
         },
         {
@@ -135,6 +138,10 @@ const data = {
         {
           title: 'Kavanagh',
           url: '/settings/general#kavanagh'
+        },
+        {
+          title: 'Motion',
+          url: '/settings/general#motion'
         }
       ]
     }

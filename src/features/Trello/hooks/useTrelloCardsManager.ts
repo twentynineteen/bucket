@@ -4,17 +4,15 @@
  * Extracted to reduce component complexity (DEBT-002)
  */
 
-import { extractTrelloCardId, validateTrelloCard, logger } from '@shared/utils'
+import type { TrelloCard } from '@features/Baker'
+import { useFuzzySearch } from '@shared/hooks'
+import { extractTrelloCardId, logger, validateTrelloCard } from '@shared/utils'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-
-import type { TrelloCard } from '@features/Baker'
-
 import { fetchTrelloCardById, readBreadcrumbsFile } from '../api'
 // Aliased: TrelloCard above is Baker's breadcrumbs card, this one is a board card.
 import type { TrelloCard as TrelloBoardCard } from '../types'
 import { useBreadcrumbsTrelloCards } from './useBreadcrumbsTrelloCards'
-import { useFuzzySearch } from '@shared/hooks'
 import { useTrelloBoard } from './useTrelloBoard'
 
 interface UseTrelloCardsManagerProps {
@@ -34,7 +32,7 @@ function validateCardCanBeAdded(
   if (trelloCards.length >= 50) {
     return 'Maximum of 50 Trello cards per project reached'
   }
-  if (trelloCards.some((card) => card.cardId === cardId)) {
+  if (trelloCards.some(card => card.cardId === cardId)) {
     return 'This Trello card is already associated with the project'
   }
   return null
@@ -54,6 +52,7 @@ export function useTrelloCardsManager({
     refetch: refetchTrelloCards,
     addTrelloCard,
     addTrelloCardAsync,
+    updateTrelloCardAsync,
     removeTrelloCard,
     fetchCardDetailsAsync,
     isUpdating,
@@ -79,7 +78,7 @@ export function useTrelloCardsManager({
   // Flatten all cards for search
   const allCards = useMemo(() => {
     const cards: TrelloBoardCard[] = []
-    Object.values(grouped).forEach((cardList) => {
+    Object.values(grouped).forEach(cardList => {
       cards.push(...cardList)
     })
     return cards
@@ -102,9 +101,9 @@ export function useTrelloCardsManager({
     }
 
     const result: Record<string, TrelloBoardCard[]> = {}
-    filteredCards.forEach((card) => {
+    filteredCards.forEach(card => {
       Object.entries(grouped).forEach(([listName, cards]) => {
-        if (cards.some((c) => c.id === card.id)) {
+        if (cards.some(c => c.id === card.id)) {
           if (!result[listName]) {
             result[listName] = []
           }
@@ -153,7 +152,7 @@ export function useTrelloCardsManager({
       }
 
       const results = await Promise.allSettled(
-        cards.map(async (card) => {
+        cards.map(async card => {
           const apiCard = { id: card.cardId, name: '', desc: '', idList: '' }
 
           try {
@@ -178,7 +177,7 @@ export function useTrelloCardsManager({
       if (failed.length > 0) {
         logger.error(
           'Some Trello cards failed to sync:',
-          failed.map((r) => r.reason)
+          failed.map(r => r.reason)
         )
         toast.error(`${failed.length} of ${cards.length} Trello card(s) failed to update`)
       }
@@ -316,6 +315,11 @@ export function useTrelloCardsManager({
   }
 
   // Handler: Refresh card details
+  //
+  // Fetches the card's current name and board from Trello and writes them over
+  // the linked card in one change. The stored `url` and `cardId` are kept: the
+  // fetch derives its ID from the URL, which for some cards is the short link
+  // and not the ID the card was linked under.
   const handleRefresh = async (index: number) => {
     if (!trelloApiKey || !trelloApiToken) {
       toast.error('Trello API credentials not configured')
@@ -324,16 +328,18 @@ export function useTrelloCardsManager({
 
     const card = trelloCards[index]
     try {
-      const updatedCard = await fetchCardDetailsAsync({
+      const fetched = await fetchCardDetailsAsync({
         cardUrl: card.url,
         apiKey: trelloApiKey,
         apiToken: trelloApiToken
       })
 
-      removeTrelloCard(index)
-      setTimeout(() => {
-        addTrelloCard(updatedCard)
-      }, 100)
+      await updateTrelloCardAsync({
+        ...card,
+        title: fetched.title,
+        boardName: fetched.boardName ?? card.boardName,
+        lastFetched: fetched.lastFetched ?? new Date().toISOString()
+      })
     } catch (err) {
       toast.error(
         `Failed to refresh card: ${err instanceof Error ? err.message : String(err)}`

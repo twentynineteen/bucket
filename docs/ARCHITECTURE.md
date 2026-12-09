@@ -6,7 +6,7 @@ This document explains the high-level architecture of Bucket, including how diff
 
 **Target audience:** Developers who need to understand the system design before making significant changes or adding new features.
 
-**Last updated:** August 2026 (v0.19.0)
+**Last updated:** October 2026 (v0.19.2)
 
 ## System Design
 
@@ -75,7 +75,8 @@ This document explains the high-level architecture of Bucket, including how diff
 
 > **Note:** The frontend was reorganized in March 2026 from a flat layout
 > (`src/pages/`, `src/hooks/`, `src/components/`, etc.) into a feature-module
-> architecture. See CLAUDE.md for the canonical module map and conventions.
+> architecture. The tree below is the canonical module map; the rules for
+> writing a module are in CLAUDE.md and CODING_STANDARDS.md.
 
 ```
 bucket/
@@ -127,6 +128,15 @@ bucket/
 │   │   │   ├── components/
 │   │   │   ├── hooks/
 │   │   │   └── internal/
+│   │   │
+│   │   ├── Motion/                 # Reusable motion graphics templates
+│   │   │   ├── api.ts
+│   │   │   ├── types.ts
+│   │   │   ├── index.ts
+│   │   │   ├── __contracts__/
+│   │   │   ├── components/
+│   │   │   ├── hooks/
+│   │   │   └── internal/           # Schema, evaluator, exporters, sampler, templates
 │   │   │
 │   │   ├── Settings/               # App configuration with per-domain tabs
 │   │   │   ├── api.ts
@@ -351,6 +361,95 @@ User Interaction → React Component → Tauri Command → File System
    - Tauri command returns `Ok(())`
    - Frontend shows success message
    - Optionally opens project folder in Finder
+
+### Baker Feature Flow
+
+1. **Drive Selection**: choose a root directory to scan.
+2. **Structure Validation**: identify BuildProject-compatible folders (`Footage/`, `Graphics/`,
+   `Renders/`, `Projects/`, `Scripts/`).
+3. **Breadcrumbs Management**: update existing `breadcrumbs.json` files or create missing ones.
+4. **Batch Operations**: apply changes to many project folders, with progress tracking.
+
+### Kavanagh QC Flow
+
+Video quality control for rendered exports, checking two properties through ffmpeg:
+
+1. **Watermark Presence**: whether the branded watermark is present throughout the render
+   (excluding the closing dip to white), which corner it occupies, and whether it shifts
+   mid-video. Reference images come from a configured pool folder.
+2. **Closing Sting Validation**: measures the dip-to-white ramp, the sting duration, and
+   whether the sting matches a known reference. Reports a missing peak, a ramp that is too
+   short or too long, or trailing content after the sting.
+3. **Evidence Export**: failure thumbnails are held in memory and written to disk only when
+   the operator asks, so a run is non-destructive by default.
+
+The page composes the workflow through `useKavanaghCheck`. `Kavanagh/api.ts` wraps the four
+backend commands (`kavanagh_detect_ffmpeg`, `kavanagh_run_check`, `kavanagh_cancel_run`,
+`kavanagh_save_evidence`). Settings exposes the ffmpeg directory and reference pool; Upload runs
+Kavanagh as an optional post-upload QC step through `useKavanaghForUpload`.
+
+### Motion Marketplace Data Flow
+
+Template JSON goes through a five-stage pipeline before it reaches any output:
+
+```
+schema.ts          Parse and validate template JSON (Zod)
+    |
+resolve.ts         Apply param values, expand macros, hold shift,
+    |              format scale, stagger quantise, frame snap
+    |              -> ResolvedTemplate
+    |
+evaluate.ts        Pure function: (resolved, t) -> LayerState[]
+    |              Single source of truth for what every layer
+    |              looks like at any time t
+    |
+    +---> svgTree           Shared SVG node tree (one place for layer kinds)
+    |      +---> svgToReact      React elements for MotionPreview
+    |      +---> svgSerialise    Escaped SVG string for frameRenderer
+    +---> ae/generateJsx    After Effects ExtendScript (.jsx)
+    +---> fusion/           DaVinci Resolve Fusion macro (.setting)
+    +---> prompt.ts         Human-readable prompt description
+    |
+exportBundle.ts    Assemble files into a collision-safe folder
+    |
+src-tauri/         motion/encoder.rs: ffmpeg stdin pipe for .mov
+```
+
+**How to add a layer kind:**
+
+1. Add the interface in `types.ts` and the union member in `Layer`.
+2. Add the Zod branch in `schema.ts` (the discriminatedUnion).
+3. If the kind carries animated fields, add them to `KEYFRAME_TRACK_FIELDS`
+   in `schema.ts` (the `satisfies` will not compile until you do).
+4. If the kind carries a bindable `fill`, add it to `FILL_BEARING_KINDS`
+   in `schema.ts`.
+5. Handle it in `resolve.ts` (`scaleLayer`, `snapLayer`, `applyHoldShift`,
+   `checkCollapsingKeyframes`).
+6. Add a case in `evaluate.ts` `walkLayers` (the `assertNever` default will
+   not compile until you do).
+7. Add the SVG case in `internal/svgTree.ts` (the `assertNever` default will
+   not compile until you do). This covers both the preview and the video
+   renderer. Then add it to the remaining exporters (`ae/generateJsx.ts`,
+   `fusion/generateSetting.ts`, `prompt.ts`).
+8. If it uses colour binds, ensure `bindPath.ts` can resolve paths to it.
+9. If it is not a particles layer, ensure it does not paint after a
+   particles layer (the `validateParticlesLast` check walks the flattened
+   tree; see `layers.ts` for the `hasParticles` walker).
+10. Add a fixture in `testing/fixtures.ts` and a test in `evaluate.test.ts`.
+
+**How to add a param type:**
+
+1. Add the interface in `types.ts` and the union member in `ParamDef`.
+2. Add the Zod branch in `schema.ts` (`paramDefSchema`).
+3. Handle it in `resolve.ts` (`resolveValues`, `validateParams`).
+4. Add a `ParamEditor` case and export-flow handling if the param appears
+   in the modal.
+
+**Cross-feature dependencies:**
+
+- Motion reads `ffmpeg` from `Kavanagh/useKavanaghAvailability` (the hook's
+  return shape was widened for this).
+- Motion reads `posterFrameFontPath` from `Upload` (exported solely for Motion).
 
 ### AI Script Formatting Flow (RAG Pipeline)
 
@@ -648,13 +747,34 @@ shared/
    - ❌ `@shared/hooks/` can't import from `@features/Baker/`
    - ✅ `@features/Baker/` can import from `@shared/hooks/`
 
-3. **Cross-feature imports go through barrels only**
+3. **Cross-feature imports go through barrels only** (enforced by ESLint `boundaries/dependencies` for alias and relative paths, and `no-restricted-imports` for the alias form)
+   - ❌ `import { X } from '../Trello/components/TrelloCardsManager'`
    - ❌ `import { X } from '@features/Trello/components/TrelloCardsManager'`
    - ✅ `import { TrelloCardsManager } from '@features/Trello'`
 
 4. **All Tauri I/O goes through `api.ts`**
    - No direct `@tauri-apps` plugin imports in components/hooks
    - Enforced by no-bypass contract tests in each feature's `__contracts__/`
+
+### Cross-Feature Edges
+
+```
+Trello -------> Baker (types: TrelloCard, BreadcrumbsFile; useAppendBreadcrumbs), BuildProject (VideoInfoData), Breadcrumbs (applyBreadcrumbsChange)
+Baker --------> Trello (API: addCardComment, fetchTrelloCardById, updateTrelloCard; TrelloCardUpdateDialog, useBreadcrumbsTrelloCards), BuildProject (FootageFile), Upload (Sprout hooks, video helpers, poster frame)
+Upload -------> Baker (VideoLink type), Kavanagh (QC hooks)
+Settings -----> Trello (TrelloBoardSelector), Upload (SproutFolderPicker), Kavanagh (availability)
+AITools ------> Settings (useAIProvider)
+BuildProject -> Trello (TrelloCardsManager)
+Settings -----> Motion (MotionSection)
+Motion -------> Kavanagh (useKavanaghAvailability: ffmpeg)
+Motion -------> Upload (posterFrameFontPath)
+```
+
+**Motion integration points outside the feature module:**
+
+- `shared/lib/query-keys.ts` - the `motion` domain and its `validDomains` entry
+- `src/AppRouter.tsx` - lazy route via `loadMotionMarketplacePage()`
+- `src/shared/ui/layout/app-sidebar.tsx` - sidebar navigation item
 
 ### External Dependencies (Key Packages)
 
@@ -771,15 +891,15 @@ pub use my_feature::*;
 
 ```typescript
 // src/features/MyFeature/api.ts
+
+// src/features/MyFeature/hooks/useMyFeature.ts
+import { useMutation } from '@tanstack/react-query'
 import { invoke } from '@tauri-apps/api/core'
+import { myCommand } from '../api'
 
 export async function myCommand(arg1: string, arg2: number): Promise<string> {
   return invoke<string>('my_command', { arg1, arg2 })
 }
-
-// src/features/MyFeature/hooks/useMyFeature.ts
-import { useMutation } from '@tanstack/react-query'
-import { myCommand } from '../api'
 
 export function useMyFeature() {
   return useMutation({
@@ -1021,6 +1141,6 @@ Currently no telemetry/metrics collection (privacy-focused desktop app).
 
 ---
 
-**Document Version:** 2.1.0
-**Last Updated:** August 2026
-**Applies to:** Bucket v0.19.0
+**Document Version:** 2.2.0
+**Last Updated:** October 2026
+**Applies to:** Bucket v0.19.2

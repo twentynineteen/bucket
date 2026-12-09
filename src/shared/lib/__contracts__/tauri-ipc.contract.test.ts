@@ -26,10 +26,9 @@
 import { readFileSync } from 'node:fs'
 import { relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
-
 import {
   REPO_ROOT,
-  RUST_COMMANDS_DIR,
+  RUST_SRC_DIR,
   invokeSites as scanInvokeSites,
   walkFiles
 } from './internal/tauri-command-surface'
@@ -77,7 +76,7 @@ interface RustCommand {
 function parseRustCommands(): Map<string, RustCommand> {
   const commands = new Map<string, RustCommand>()
 
-  for (const file of walkFiles(RUST_COMMANDS_DIR, /\.rs$/)) {
+  for (const file of walkFiles(RUST_SRC_DIR, /\.rs$/)) {
     const source = readFileSync(file, 'utf8')
     const pattern =
       /#\[(?:tauri::)?command\][\s\S]{0,200}?\bfn\s+([a-z_][a-z0-9_]*)\s*\(([\s\S]*?)\)\s*(?:->|\{)/g
@@ -125,6 +124,40 @@ interface InvokeSite {
 }
 
 /**
+ * Advance past a quoted string literal (single, double or backtick).
+ * Returns the index of the closing quote.
+ */
+function skipStringLiteral(source: string, start: number, quote: string): number {
+  let i = start + 1
+  while (i < source.length && source[i] !== quote) {
+    if (source[i] === '\\') i++
+    i++
+  }
+  return i
+}
+
+const OPEN_BRACKETS = new Set(['{', '[', '('])
+const CLOSE_BRACKETS = new Set(['}', ']', ')'])
+
+/**
+ * Try to read an identifier at position `i` as an explicit key (`key:`) or a
+ * shorthand property (`key,` / `key}`). Returns the key and how far to advance,
+ * or null when the token is unreadable (computed key, call, etc.).
+ */
+function tryReadKey(source: string, i: number): { key: string; advance: number } | null {
+  const rest = source.slice(i)
+  const explicit = /^([A-Za-z_$][\w$]*)\s*:/.exec(rest)
+  if (explicit) {
+    return { key: explicit[1], advance: explicit[0].length - 1 }
+  }
+  const shorthand = /^([A-Za-z_$][\w$]*)\s*(?=[,}])/.exec(rest)
+  if (shorthand) {
+    return { key: shorthand[1], advance: shorthand[1].length - 1 }
+  }
+  return null
+}
+
+/**
  * Reads the top-level keys of the object literal starting at `start`.
  *
  * Only positions where a key may legally appear are inspected -- the start of
@@ -146,20 +179,15 @@ function readObjectKeys(source: string, start: number): string[] | null {
     // Skip string and template literals wholesale -- their contents are never
     // keys, and an apostrophe inside one would otherwise desynchronise us.
     if (char === "'" || char === '"' || char === '`') {
-      const quote = char
-      i++
-      while (i < source.length && source[i] !== quote) {
-        if (source[i] === '\\') i++
-        i++
-      }
+      i = skipStringLiteral(source, i, char)
       continue
     }
 
-    if (char === '{' || char === '[' || char === '(') {
+    if (OPEN_BRACKETS.has(char)) {
       depth++
       continue
     }
-    if (char === '}' || char === ']' || char === ')') {
+    if (CLOSE_BRACKETS.has(char)) {
       depth--
       if (depth === 0) return keys
       continue
@@ -175,20 +203,11 @@ function readObjectKeys(source: string, start: number): string[] | null {
 
     if (source.startsWith('...', i)) return null
 
-    const rest = source.slice(i)
-    const explicit = /^([A-Za-z_$][\w$]*)\s*:/.exec(rest)
-    if (explicit) {
-      keys.push(explicit[1])
+    const parsed = tryReadKey(source, i)
+    if (parsed) {
+      keys.push(parsed.key)
       expectingKey = false
-      i += explicit[0].length - 1
-      continue
-    }
-
-    const shorthand = /^([A-Za-z_$][\w$]*)\s*(?=[,}])/.exec(rest)
-    if (shorthand) {
-      keys.push(shorthand[1])
-      expectingKey = false
-      i += shorthand[1].length - 1
+      i += parsed.advance
       continue
     }
 
@@ -242,6 +261,16 @@ describe('Tauri IPC argument contract', () => {
     expect(commands.get('upload_video')?.expectedKeys.has('appHandle')).toBe(false)
   })
 
+  it('B11.4 (#303): parses commands declared outside src-tauri/src/commands', () => {
+    // Commands live in baker/, build_project/ and kavanagh/ too. A scan of
+    // commands/ alone let a renamed argument there pass unnoticed.
+    expect(commands.get('baker_update_breadcrumbs')?.expectedKeys).toEqual(
+      new Set(['projectPaths', 'createMissing', 'backupOriginals'])
+    )
+    expect(commands.has('transfer_files_with_progress')).toBe(true)
+    expect(commands.has('kavanagh_run_check')).toBe(true)
+  })
+
   it('every invoked argument key matches a real command parameter', () => {
     const violations: string[] = []
 
@@ -253,7 +282,7 @@ describe('Tauri IPC argument contract', () => {
       for (const key of site.keys) {
         if (command.expectedKeys.has(key)) continue
 
-        const snakeGuess = key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)
+        const snakeGuess = key.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`)
         const hint = command.expectedKeys.has(toLowerCamelCase(snakeGuess))
           ? ` -- did you mean '${toLowerCamelCase(snakeGuess)}'? Tauri camelCases arguments and has no snake_case fallback.`
           : ` -- '${site.command}' accepts [${[...command.expectedKeys].join(', ')}]`
@@ -295,7 +324,7 @@ describe('Tauri IPC argument contract', () => {
     expect(getFolders?.expectedKeys.has('parentId')).toBe(true)
     expect(getFolders?.expectedKeys.has('folderId')).toBe(false)
 
-    const callSites = sites.filter((site) => site.command === 'get_folders')
+    const callSites = sites.filter(site => site.command === 'get_folders')
     expect(callSites.length).toBeGreaterThan(0)
     for (const site of callSites) {
       expect(site.keys).toContain('parentId')

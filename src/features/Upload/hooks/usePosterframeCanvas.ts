@@ -1,3 +1,5 @@
+import type { Font } from 'opentype.js'
+import { useCallback, useRef, useState } from 'react'
 import { loadFont } from '../internal/loadFont'
 import {
   isOffAspectBackground,
@@ -5,8 +7,6 @@ import {
   wrapPosterframeTitle,
   type PosterframeTemplateId
 } from '../internal/posterframeTemplates'
-import type { Font } from 'opentype.js'
-import { useCallback, useRef, useState } from 'react'
 
 /**
  * Outcome of attempting to load the Cabrito font.
@@ -120,7 +120,7 @@ export function usePosterframeCanvas() {
           path.stroke = null
           path.draw(ctx)
           // advance x
-          const adv = glyph.advanceWidth * (layout.fontSize / font.unitsPerEm)
+          const adv = (glyph.advanceWidth ?? 0) * (layout.fontSize / font.unitsPerEm)
           x += adv + layout.letterSpacing
         }
         y += layout.lineHeight

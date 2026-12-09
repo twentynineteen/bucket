@@ -5,7 +5,7 @@
  * Injects CSS styles into the document for user-imported themes.
  */
 
-import type { CustomThemeDefinition, CSSVariableName } from './customTheme'
+import type { CSSVariableName, CustomThemeDefinition } from './customTheme'
 
 /**
  * Required CSS variables that must be defined in every theme
@@ -31,7 +31,7 @@ export function validateThemeCompleteness(theme: CustomThemeDefinition): {
   valid: boolean
   missing: string[]
 } {
-  const missing = REQUIRED_VARIABLES.filter((varName) => !theme.colors[varName])
+  const missing = REQUIRED_VARIABLES.filter(varName => !theme.colors[varName])
 
   return {
     valid: missing.length === 0,
@@ -102,55 +102,4 @@ export function unloadCustomTheme(themeId: string): void {
   if (styleElement) {
     styleElement.remove()
   }
-}
-
-/**
- * Get all loaded custom themes
- */
-export function getLoadedCustomThemes(): string[] {
-  const styleElements = document.querySelectorAll('[id^="custom-theme-"]')
-  return Array.from(styleElements).map((el) => el.id.replace('custom-theme-', ''))
-}
-
-/**
- * LocalStorage key for custom themes
- */
-const CUSTOM_THEMES_KEY = 'bucket-custom-themes'
-
-/**
- * Save custom themes to localStorage
- */
-export function saveCustomThemesToStorage(themes: CustomThemeDefinition[]): void {
-  try {
-    localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(themes))
-  } catch {
-    // Silently fail - localStorage may be unavailable
-  }
-}
-
-/**
- * Load custom themes from localStorage
- */
-export function loadCustomThemesFromStorage(): CustomThemeDefinition[] {
-  try {
-    const stored = localStorage.getItem(CUSTOM_THEMES_KEY)
-    if (!stored) return []
-
-    const parsed = JSON.parse(stored)
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    // Return empty array if parsing fails or localStorage is unavailable
-    return []
-  }
-}
-
-/**
- * Initialize custom themes on app startup
- * Loads all saved custom themes from localStorage and injects their CSS
- */
-export function initializeCustomThemes(): void {
-  const customThemes = loadCustomThemesFromStorage()
-  customThemes.forEach((theme) => {
-    loadCustomTheme(theme)
-  })
 }

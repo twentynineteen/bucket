@@ -11,13 +11,13 @@
  * - Theme cards use inline styles to remain stable during preview
  */
 
-import { ThemeColorSwatch } from './ThemeColorSwatch'
 import { Label } from '@shared/ui/label'
-import { getGroupedThemes, type ThemeMetadata } from './themes'
-import { useThemePreview } from './useThemePreview'
 import { Check } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import React from 'react'
+import { ThemeColorSwatch } from './ThemeColorSwatch'
+import { getGroupedThemes, type ThemeMetadata } from './themes'
+import { useThemePreview } from './useThemePreview'
 
 /**
  * Get stable inline styles for a theme card based on the theme's own colors.
@@ -25,6 +25,25 @@ import React from 'react'
  */
 function getThemeCardStyles(themeMetadata: ThemeMetadata, isSelected: boolean) {
   const { colorSwatch, isDark } = themeMetadata
+
+  // "System" is not a palette of its own, so its card takes the app's current
+  // surface colours. Painted in its dark swatch it looked selected on a light
+  // page even when another theme carried the tick.
+  if (themeMetadata.id === 'system') {
+    return {
+      card: {
+        backgroundColor: 'hsl(var(--card))',
+        borderColor: isSelected ? 'hsl(var(--primary))' : 'hsl(var(--border))',
+        '--hover-border-color': 'hsl(var(--primary))'
+      } as React.CSSProperties,
+      text: { color: 'hsl(var(--foreground))' } as React.CSSProperties,
+      mutedText: { color: 'hsl(var(--muted-foreground))' } as React.CSSProperties,
+      check: {
+        backgroundColor: 'hsl(var(--primary))',
+        color: 'hsl(var(--primary-foreground))'
+      } as React.CSSProperties
+    }
+  }
 
   // Use the theme's own colors for the card styling
   const bgColor = `hsl(${colorSwatch.background})`
@@ -70,29 +89,10 @@ export interface ThemeSelectorProps {
  */
 export function ThemeSelector({ label = 'Theme', className }: ThemeSelectorProps) {
   const { theme, setTheme } = useTheme()
-  const [mounted, setMounted] = React.useState(false)
   const groupedThemes = React.useMemo(() => getGroupedThemes(), [])
   const { startPreview, stopPreview } = useThemePreview({
     activeTheme: theme || 'system'
   })
-
-  // Avoid hydration mismatch
-  React.useEffect(() => {
-    setMounted(true)
-  }, [])
-
-  if (!mounted) {
-    return (
-      <div className={className}>
-        {label && <Label className="mb-3 block">{label}</Label>}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="bg-muted h-24 animate-pulse rounded-lg" />
-          ))}
-        </div>
-      </div>
-    )
-  }
 
   return (
     <div className={className}>
@@ -105,14 +105,14 @@ export function ThemeSelector({ label = 'Theme', className }: ThemeSelectorProps
 
       {/* Render grouped themes */}
       <div className="space-y-6">
-        {groupedThemes.map((group) => (
+        {groupedThemes.map(group => (
           <div key={group.label}>
             <h3 className="text-muted-foreground mb-3 text-sm font-medium">
               {group.label}
             </h3>
 
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-              {group.themes.map((themeMetadata) => {
+              {group.themes.map(themeMetadata => {
                 const isSelected = theme === themeMetadata.id
                 const styles = getThemeCardStyles(themeMetadata, isSelected)
 

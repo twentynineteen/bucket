@@ -40,7 +40,7 @@ export type CSSVariableName =
 /**
  * HSL color value (e.g., "220 13% 91%")
  */
-export type HSLValue = string
+type HSLValue = string
 
 /**
  * Custom theme definition structure
@@ -92,7 +92,7 @@ export function validateCustomTheme(data: unknown): {
     if (error instanceof z.ZodError) {
       return {
         success: false,
-        error: error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', ')
+        error: error.issues.map(e => `${e.path.join('.')}: ${e.message}`).join(', ')
       }
     }
     return {

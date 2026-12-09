@@ -15,7 +15,6 @@ import {
 } from '@shared/ui/dialog'
 import { Settings } from 'lucide-react'
 import React from 'react'
-
 import type { ScanPreferences } from '../types'
 
 interface BakerPreferencesProps {
@@ -36,15 +35,20 @@ export const BakerPreferences: React.FC<BakerPreferencesProps> = ({
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-1.5">
-          <Settings className="h-3.5 w-3.5" />
-          Settings
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label="Settings"
+          title="Baker settings"
+          className="flex-shrink-0 px-2"
+        >
+          <Settings className="h-4 w-4" />
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Baker Preferences</DialogTitle>
-          <DialogDescription>Configure scanning and update behavior</DialogDescription>
+          <DialogDescription>Configure scanning and update behaviour</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <label className="flex items-center justify-between">
@@ -52,7 +56,7 @@ export const BakerPreferences: React.FC<BakerPreferencesProps> = ({
             <input
               type="checkbox"
               checked={preferences.createMissing}
-              onChange={(e) => onUpdatePreferences({ createMissing: e.target.checked })}
+              onChange={e => onUpdatePreferences({ createMissing: e.target.checked })}
             />
           </label>
           <label className="flex items-center justify-between">
@@ -60,7 +64,7 @@ export const BakerPreferences: React.FC<BakerPreferencesProps> = ({
             <input
               type="checkbox"
               checked={preferences.backupOriginals}
-              onChange={(e) => onUpdatePreferences({ backupOriginals: e.target.checked })}
+              onChange={e => onUpdatePreferences({ backupOriginals: e.target.checked })}
             />
           </label>
           <label className="flex items-center justify-between">
@@ -68,7 +72,7 @@ export const BakerPreferences: React.FC<BakerPreferencesProps> = ({
             <input
               type="checkbox"
               checked={preferences.includeHidden}
-              onChange={(e) => onUpdatePreferences({ includeHidden: e.target.checked })}
+              onChange={e => onUpdatePreferences({ includeHidden: e.target.checked })}
             />
           </label>
           <div>
@@ -78,9 +82,7 @@ export const BakerPreferences: React.FC<BakerPreferencesProps> = ({
               min="1"
               max="20"
               value={preferences.maxDepth}
-              onChange={(e) =>
-                onUpdatePreferences({ maxDepth: parseInt(e.target.value) })
-              }
+              onChange={e => onUpdatePreferences({ maxDepth: parseInt(e.target.value) })}
               className="w-full"
             />
           </div>

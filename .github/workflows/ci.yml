@@ -22,19 +22,28 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 
       - name: Install dependencies
         run: bun install
+
+      - name: Check test locations
+        if: github.event_name == 'pull_request'
+        run: scripts/check-test-locations.sh "origin/${{ github.base_ref }}...HEAD"
 
       - name: Run ESLint
         run: bun run eslint
 
       - name: Run Prettier check
         run: bun run prettier
+
+      - name: Run knip
+        run: bun run knip
 
       # The gate that was missing (issue #178). Nothing in CI ran tsc, and
       # tsconfig named an uninstalled `jest` type library, so tsc exited before
@@ -49,10 +58,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 
       - name: Install dependencies
         run: bun install
@@ -70,18 +79,20 @@ jobs:
   # macOS minutes bill ~10x, so this deliberately runs the tests and no bundle.
   # Full DMG bundling stays on release pushes in build-macos below.
   rust-test:
-    runs-on: macos-14 # Apple Silicon, matching the aarch64 target publish.yml ships
+    runs-on: macos-15 # Apple Silicon, matching the aarch64 target publish.yml ships
     timeout-minutes: 30
     needs: [lint, test]
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+        with:
+          components: clippy
 
       - name: Set up cargo cache
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         continue-on-error: false
         with:
           path: |
@@ -94,7 +105,7 @@ jobs:
           restore-keys: ${{ runner.os }}-cargo-
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 
       - name: Install dependencies
         run: bun install
@@ -106,6 +117,13 @@ jobs:
       # the dev server, so nothing else would catch a production-only break.
       - name: Build frontend
         run: bun run build
+
+      # --all-targets checks the test and non-test builds, which warn about
+      # different things: a test-only re-export is unused only outside tests
+      # (#358).
+      - name: Clippy (warnings are errors)
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
 
       - name: Run Rust tests
         working-directory: src-tauri
@@ -120,19 +138,19 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/release'
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Install system dependencies
         run: |
           brew install pkg-config
 
       - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
         with:
           targets: aarch64-apple-darwin
 
       - name: Set up cargo cache
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         continue-on-error: false
         with:
           path: |
@@ -145,7 +163,7 @@ jobs:
           restore-keys: ${{ runner.os }}-cargo-
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 
       - name: Install dependencies
         run: bun install
@@ -176,22 +194,13 @@ jobs:
           # Clean up certificate file
           rm -f $CERTIFICATE_PATH
 
-      - name: Build (unsigned)
-        if: github.event_name == 'pull_request'
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: bun run build:tauri -- --target aarch64-apple-darwin
-
-      - name: Build (signed, no notarization)
+      # A verification build: it ships nothing, so it skips the updater
+      # archives and never sees the updater key (see publish.yml).
+      - name: Build (Apple-signed, no updater archives, no notarization)
         if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/release')
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          # Skip notarization in CI (only notarize in publish workflow for releases)
-          # Notarization takes 5-15+ minutes and isn't needed for CI verification
-        run: bun run build:tauri -- --target aarch64-apple-darwin
+        run: bun run build:tauri -- --target aarch64-apple-darwin --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
       - name: Clean up keychain
         if: always() && github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/release')
@@ -201,48 +210,64 @@ jobs:
 
   e2e-tests:
     runs-on: ubuntu-24.04
-    # This job used to run 59 tests through a second config; it now runs the
-    # whole non-@slow suite, 85 tests, which took 10m of the previous 15m budget
-    # on a single worker. Raised so a slow runner does not trip the limit
-    # (issue #171).
+    # Runs inside the pinned Playwright container so that screenshot baselines
+    # generated by scripts/e2e-motion-baselines.sh and CI renders come from
+    # one environment. Updating @playwright/test in package.json updates this
+    # tag in the same PR. The container ships Chromium, so the separate
+    # `playwright install --with-deps` step is no longer needed (issue #338).
+    container: mcr.microsoft.com/playwright:v1.65.0-noble
     timeout-minutes: 25
     needs: [lint, test]
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      # The Playwright image ships browsers but not unzip, which setup-bun
+      # needs to unpack Bun.
+      # In the container the checkout is owned by another user, so git refuses
+      # it ("dubious ownership") and lefthook's prepare script fails.
+      - name: Trust the workspace for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Install unzip
+        run: apt-get update && apt-get install -y --no-install-recommends unzip
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 
       - name: Install dependencies
         run: bun install
-
-      - name: Cache Playwright browsers
-        uses: actions/cache@v5
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('bun.lockb') }}
-          restore-keys: ${{ runner.os }}-playwright-
-
-      - name: Install Playwright Browsers
-        run: bunx playwright install --with-deps chromium
 
       # The whole E2E suite bar the @slow specs, which e2e-tests.yml runs on
       # pushes. One config, no per-spec project list: a spec added under
       # tests/e2e/ runs here with no change to this file (issue #171).
       - name: Run E2E Tests
+        env:
+          E2E_HOST: 127.0.0.1
         run: bunx playwright test --project=e2e
 
+      # When a screenshot baseline is missing, Playwright renders it into this
+      # folder and fails the test. Uploading the folder lets a reviewer check
+      # the Linux-rendered baselines and commit them (issue #338).
+      - name: Upload Motion screenshot baselines
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        if: failure()
+        with:
+          name: motion-visual-snapshots
+          path: tests/e2e/specs/motion-visual.spec.ts-snapshots/
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload Playwright Report
-        uses: actions/upload-artifact@v5
-        if: failure()  # Only upload on failure to save storage
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        if: failure() # Only upload on failure to save storage
         with:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
 
       - name: Upload Test Results
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: failure()
         with:
           name: test-results

@@ -26,8 +26,12 @@ export const REPO_ROOT = resolve(__dirname, '../../../../..')
 /** Everything the frontend ships. */
 const SRC_DIR = join(REPO_ROOT, 'src')
 
-/** Where `#[command]` functions live. */
-export const RUST_COMMANDS_DIR = join(REPO_ROOT, 'src-tauri/src/commands')
+/**
+ * Where `#[command]` functions live: anywhere in the crate. Commands sit in
+ * `baker/`, `build_project/`, `kavanagh/` and `breadcrumbs/` as well as
+ * `commands/`, and a scan of `commands/` alone missed them all (#303).
+ */
+export const RUST_SRC_DIR = join(REPO_ROOT, 'src-tauri/src')
 
 /** The only file holding `generate_handler![...]`. */
 const MAIN_RS = join(REPO_ROOT, 'src-tauri/src/main.rs')
@@ -52,7 +56,7 @@ export function walkFiles(dir: string, match: RegExp): string[] {
  */
 function sourceFiles(dir: string = SRC_DIR): string[] {
   return walkFiles(dir, /\.tsx?$/).filter(
-    (file) => !/\.test\.tsx?$|__contracts__|__mocks__/.test(file)
+    file => !/\.test\.tsx?$|__contracts__|__mocks__/.test(file)
   )
 }
 
@@ -78,14 +82,14 @@ export function registeredCommands(): string[] {
 
   return block[1]
     .split('\n')
-    .map((line) => line.replace(/\/\/.*$/, '')) // the list is heavily commented
-    .flatMap((line) => line.split(','))
-    .map((entry) => entry.trim())
-    .filter((entry) => /^[a-z_][a-z0-9_]*$/.test(entry))
+    .map(line => line.replace(/\/\/.*$/, '')) // the list is heavily commented
+    .flatMap(line => line.split(','))
+    .map(entry => entry.trim())
+    .filter(entry => /^[a-z_][a-z0-9_]*$/.test(entry))
 }
 
 /** How readable a call site's command name is. */
-export type InvokeKind =
+type InvokeKind =
   /** A static string literal naming a command in `generate_handler![...]`. */
   | 'static'
   /** A `plugin:...` name, routed by a Tauri plugin rather than the handler list. */
