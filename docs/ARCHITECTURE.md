@@ -160,7 +160,7 @@ bucket/
 │   │       ├── types.ts
 │   │       ├── index.ts
 │   │       ├── __contracts__/
-│   │       ├── components/         # UploadSprout, Posterframe, UploadOtter
+│   │       ├── components/         # UploadSprout, Posterframe, BatchPosterframe, UploadOtter
 │   │       ├── hooks/
 │   │       └── internal/
 │   │

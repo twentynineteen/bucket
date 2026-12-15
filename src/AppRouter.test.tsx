@@ -59,6 +59,7 @@ vi.mock('@features/BuildProject', () => ({
 }))
 
 vi.mock('@features/Upload', () => ({
+  BatchPosterframe: () => <div>Batch posterframes</div>,
   Posterframe: () => <div>Posterframe</div>,
   UploadOtter: () => <div>Upload Otter</div>,
   UploadSprout: () => <div>Upload Sprout</div>
@@ -124,6 +125,18 @@ describe('AppRouter', () => {
       expect(
         await screen.findByRole('heading', { name: /motion marketplace/i })
       ).toBeInTheDocument()
+    })
+
+    it('renders the batch poster frame editor at /upload/posterframe-batch', async () => {
+      window.history.pushState({}, 'Test page', '/upload/posterframe-batch')
+
+      render(
+        <BrowserRouter>
+          <AppRouter />
+        </BrowserRouter>
+      )
+
+      expect(await screen.findByText('Batch posterframes')).toBeInTheDocument()
     })
 
     it('should render Page layout component when on protected routes', async () => {

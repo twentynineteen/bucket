@@ -200,6 +200,7 @@ describe('Upload Barrel Exports - Shape', () => {
     // Components
     'UploadSprout',
     'Posterframe',
+    'BatchPosterframe',
     'UploadOtter',
     'SproutFolderPicker',
     'SproutFolderIndexPanel',
@@ -241,6 +242,7 @@ describe('Upload Barrel Exports - Shape', () => {
   const componentNames = [
     'UploadSprout',
     'Posterframe',
+    'BatchPosterframe',
     'UploadOtter',
     'SproutFolderPicker',
     'SproutFolderIndexPanel',
