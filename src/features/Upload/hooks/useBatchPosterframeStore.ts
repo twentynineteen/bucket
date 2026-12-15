@@ -17,7 +17,7 @@ import {
 } from '../internal/batchPosterframe'
 
 /** Which screen the editor is on. */
-export type BatchPhase = 'input' | 'staging' | 'wizard' | 'summary'
+type BatchPhase = 'input' | 'staging' | 'wizard' | 'summary'
 
 export interface BatchPosterframeState {
   phase: BatchPhase

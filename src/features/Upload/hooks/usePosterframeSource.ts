@@ -18,10 +18,9 @@ import { usePosterframeAutoRedraw } from './usePosterframeAutoRedraw'
 import { usePosterframeCanvas } from './usePosterframeCanvas'
 import { usePosterframeTemplate } from './usePosterframeTemplate'
 
-export const FONT_CHECK_FAILED_REASON =
+const FONT_CHECK_FAILED_REASON =
   'Could not check whether the poster frame font is installed.'
-export const FONT_MISSING_REASON =
-  'Poster frame text requires Cabrito.otf in ~/Library/Fonts.'
+const FONT_MISSING_REASON = 'Poster frame text requires Cabrito.otf in ~/Library/Fonts.'
 
 /**
  * @param text The title drawn on the frame; the preview follows it.
