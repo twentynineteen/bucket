@@ -38,8 +38,8 @@ pub use transfer::{
 use std::sync::Arc;
 use std::time::Duration;
 
+use app_lib::http_client::SproutHttp;
 use app_lib::media::SproutVideoDetails;
-use reqwest::Client;
 use tauri::{command, AppHandle, State};
 
 use crate::build_project::OperationRegistry;
@@ -195,11 +195,9 @@ pub async fn cancel_upload(
 pub async fn get_folders(
     api_key: String,
     parent_id: Option<String>,
+    http: State<'_, SproutHttp>,
 ) -> Result<SproutFoldersPage, String> {
-    let client = Client::builder()
-        .timeout(Duration::from_secs(15))
-        .build()
-        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
+    let client = http.client();
 
     let mut folders: Vec<response::SproutFolder> = Vec::new();
     let mut total: Option<u32> = None;
@@ -212,6 +210,7 @@ pub async fn get_folders(
 
         let response = client
             .get(&url)
+            .timeout(Duration::from_secs(15))
             .header("SproutVideo-Api-Key", &api_key)
             .send()
             .await
@@ -267,16 +266,15 @@ pub async fn get_folders(
 pub async fn fetch_sprout_video_details(
     video_id: String,
     api_key: String,
+    http: State<'_, SproutHttp>,
 ) -> Result<SproutVideoDetails, String> {
-    let client = Client::builder()
-        .timeout(Duration::from_secs(10))
-        .build()
-        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
+    let client = http.client();
 
     let url = format!("https://api.sproutvideo.com/v1/videos/{}", video_id);
 
     let response = client
         .get(&url)
+        .timeout(Duration::from_secs(10))
         .header("SproutVideo-Api-Key", api_key)
         .send()
         .await

@@ -9,6 +9,7 @@ mod motion;
 mod utils;
 
 // Imports
+use app_lib::http_client::SproutHttp;
 use log::info;
 use simple_logger::SimpleLogger;
 
@@ -40,6 +41,7 @@ fn main() {
             Ok(())
         })
         .manage(baker::ScanState::new())
+        .manage(SproutHttp::new().expect("Failed to build the Sprout HTTP client"))
         .manage(OperationRegistry::new())
         .manage(KavanaghRunState::new())
         .manage(MotionRenderState::new())
