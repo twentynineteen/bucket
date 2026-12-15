@@ -166,7 +166,8 @@ describe('BatchPosterframe', () => {
       'Video 1'
     )
     const current = screen.getByRole('img', { name: /current poster frame for/i })
-    expect(current).toHaveAttribute('src', 'https://cdn/abc123.jpg')
+    const fetchedSrc = current.getAttribute('src') ?? ''
+    expect(fetchedSrc).toMatch(/^https:\/\/cdn\/abc123\.jpg\?v=\d+$/)
 
     await user.click(screen.getByRole('button', { name: /update poster frame/i }))
     const dialog = await screen.findByRole('alertdialog')
@@ -188,9 +189,13 @@ describe('BatchPosterframe', () => {
     expect(
       await screen.findByText(/the current frame has been refreshed/i)
     ).toBeInTheDocument()
-    expect(
-      screen.getByRole('img', { name: /current poster frame for/i })
-    ).toHaveAttribute('src', 'https://cdn/abc123.jpg?v=1')
+    // Sprout reuses the asset URL, so only a changed query reloads the frame.
+    const refreshedSrc =
+      screen
+        .getByRole('img', { name: /current poster frame for/i })
+        .getAttribute('src') ?? ''
+    expect(refreshedSrc).toMatch(/^https:\/\/cdn\/abc123\.jpg\?v=\d+$/)
+    expect(refreshedSrc).not.toBe(fetchedSrc)
 
     await user.click(screen.getByRole('button', { name: /next/i }))
     expect(screen.getByText('Video 2 of 2')).toBeInTheDocument()

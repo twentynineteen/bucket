@@ -3,7 +3,7 @@
  * and a finished batch can be reopened on one row.
  */
 
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { selectCurrentItem, useBatchPosterframeStore } from './useBatchPosterframeStore'
 
 const store = useBatchPosterframeStore
@@ -21,6 +21,10 @@ function stageTwoReadyRows() {
 describe('useBatchPosterframeStore', () => {
   beforeEach(() => {
     store.getState().reset()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('stages the pasted input and walks only the rows that loaded', () => {
@@ -85,22 +89,50 @@ describe('useBatchPosterframeStore', () => {
     expect(store.getState().items[0].status).toBe('updated')
   })
 
-  it('an update keeps the URL on file when the read-back gave none, and always bumps the version', () => {
+  it('an update keeps the URL on file when the read-back gave none, and always moves the version on', () => {
     stageTwoReadyRows()
     store.getState().start()
+    const fetchedVersion = store.getState().items[0].posterFrameVersion
+    expect(fetchedVersion).toBeGreaterThan(0)
 
+    vi.spyOn(Date, 'now').mockReturnValue(fetchedVersion + 1000)
     store.getState().markUpdated('abc123', null)
     expect(store.getState().items[0]).toMatchObject({
       status: 'updated',
       posterFrameUrl: 'https://cdn/abc.jpg',
-      posterFrameVersion: 1
+      posterFrameVersion: fetchedVersion + 1000
     })
 
+    vi.spyOn(Date, 'now').mockReturnValue(fetchedVersion + 2000)
     store.getState().markUpdated('abc123', 'https://cdn/changed.jpg')
     expect(store.getState().items[0]).toMatchObject({
       posterFrameUrl: 'https://cdn/changed.jpg',
-      posterFrameVersion: 2
+      posterFrameVersion: fetchedVersion + 2000
     })
+  })
+
+  it('a verdict landing on a re-pasted row that has not loaded is ignored', () => {
+    stageTwoReadyRows()
+    store.getState().start()
+    store.getState().reset()
+    store.getState().setInput('abc123')
+    store.getState().stage()
+
+    store.getState().markUpdated('abc123', 'https://cdn/late.jpg')
+    store.getState().markFailed('abc123', 'late failure')
+    expect(store.getState().items[0]).toMatchObject({ status: 'loading', error: null })
+  })
+
+  it('retries every failed fetch at once', () => {
+    store.getState().setInput('abc123\ndef456')
+    store.getState().stage()
+    store.getState().markFetchFailed('abc123', 'boom')
+    store.getState().markFetchFailed('def456', 'boom')
+    store.getState().retryFailedFetches()
+    expect(store.getState().items.map(item => item.status)).toEqual([
+      'loading',
+      'loading'
+    ])
   })
 
   it('custom text starts from the derived title and stays with its own row', () => {

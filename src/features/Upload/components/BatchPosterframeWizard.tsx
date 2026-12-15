@@ -359,7 +359,7 @@ export function BatchPosterframeWizard({
   const { canvasRef, ...editor } = useBatchPosterframeEditor(item)
   const [abandonOpen, setAbandonOpen] = useState(false)
 
-  const working = editor.status === 'working'
+  const working = editor.working
   const videoName = item.title ?? item.videoId
 
   return (

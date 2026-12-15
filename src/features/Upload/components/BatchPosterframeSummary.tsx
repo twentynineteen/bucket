@@ -5,8 +5,19 @@
  * be reopened in the wizard rather than re-pasted.
  */
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@shared/ui/alert-dialog'
 import { Button } from '@shared/ui/button'
 import { RefreshCw, RotateCcw } from 'lucide-react'
+import { useState } from 'react'
 import { summariseBatch, type BatchItem } from '../internal/batchPosterframe'
 import { BatchStatusBadge } from './BatchPosterframeStaging'
 
@@ -23,6 +34,7 @@ export function BatchPosterframeSummary({
   onNewBatch
 }: BatchPosterframeSummaryProps) {
   const summary = summariseBatch(items)
+  const [confirmOpen, setConfirmOpen] = useState(false)
 
   return (
     <div className="space-y-4">
@@ -64,10 +76,39 @@ export function BatchPosterframeSummary({
         </ul>
       </div>
 
-      <Button onClick={onNewBatch} variant="outline" className="gap-1.5">
+      {/* Rows passed with Next and no verdict are still pending, so replacing
+          the list asks first; a batch with every row decided is replaced silently. */}
+      <Button
+        onClick={() => (summary.pending > 0 ? setConfirmOpen(true) : onNewBatch())}
+        variant="outline"
+        className="gap-1.5"
+      >
         <RotateCcw className="h-4 w-4" />
         Start a new batch
       </Button>
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Start a new batch?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {summary.pending} {summary.pending === 1 ? 'video was' : 'videos were'} not
+              checked. Open them from the list above, or start again and lose this batch.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep this batch</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmOpen(false)
+                onNewBatch()
+              }}
+            >
+              Start a new batch
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

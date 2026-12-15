@@ -89,7 +89,7 @@ const BatchPosterframeContent: React.FC = () => {
   const reopen = useBatchPosterframeStore(state => state.reopen)
   const reset = useBatchPosterframeStore(state => state.reset)
 
-  const { blockedReason, retryFetch } = useBatchPosterframeFetch()
+  const { blockedReason, retryFetch, retryFailedFetches } = useBatchPosterframeFetch()
 
   const wizardItems = useMemo(
     () =>
@@ -117,6 +117,7 @@ const BatchPosterframeContent: React.FC = () => {
               items={items}
               blockedReason={blockedReason}
               onRetryFetch={retryFetch}
+              onRetryFailedFetches={retryFailedFetches}
               onStart={start}
               onEditList={editList}
             />

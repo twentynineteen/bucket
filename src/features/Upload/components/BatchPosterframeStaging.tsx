@@ -10,7 +10,11 @@
 import { Badge } from '@shared/ui/badge'
 import { Button } from '@shared/ui/button'
 import { AlertTriangle, ListChecks, Loader2, Pencil, RefreshCw } from 'lucide-react'
-import type { BatchItem, BatchItemStatus } from '../internal/batchPosterframe'
+import {
+  posterFrameDisplayUrl,
+  type BatchItem,
+  type BatchItemStatus
+} from '../internal/batchPosterframe'
 
 const STATUS_LABELS: Record<BatchItemStatus, string> = {
   invalid: 'Not a Sprout video',
@@ -42,6 +46,7 @@ export interface BatchPosterframeStagingProps {
   /** Why no row can be fetched (no API key), or null. */
   blockedReason: string | null
   onRetryFetch: (key: string) => void
+  onRetryFailedFetches: () => void
   onStart: () => void
   onEditList: () => void
 }
@@ -50,6 +55,7 @@ export function BatchPosterframeStaging({
   items,
   blockedReason,
   onRetryFetch,
+  onRetryFailedFetches,
   onStart,
   onEditList
 }: BatchPosterframeStagingProps) {
@@ -75,10 +81,24 @@ export function BatchPosterframeStaging({
               {invalid > 0 && `, ${invalid} not recognised`}
             </p>
           </div>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={onEditList}>
-            <Pencil className="h-3.5 w-3.5" />
-            Edit list
-          </Button>
+          <div className="flex gap-2">
+            {fetchFailed > 1 && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={onRetryFailedFetches}
+                disabled={blockedReason !== null}
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Retry all failed
+              </Button>
+            )}
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={onEditList}>
+              <Pencil className="h-3.5 w-3.5" />
+              Edit list
+            </Button>
+          </div>
         </div>
 
         {blockedReason && (
@@ -97,7 +117,10 @@ export function BatchPosterframeStaging({
               <div className="bg-muted/30 border-border aspect-video w-24 shrink-0 overflow-hidden rounded border">
                 {item.posterFrameUrl && (
                   <img
-                    src={item.posterFrameUrl}
+                    src={posterFrameDisplayUrl(
+                      item.posterFrameUrl,
+                      item.posterFrameVersion
+                    )}
                     alt=""
                     className="h-full w-full object-cover"
                   />

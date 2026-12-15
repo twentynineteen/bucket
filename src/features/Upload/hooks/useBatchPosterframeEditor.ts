@@ -66,6 +66,8 @@ export function useBatchPosterframeEditor(item: BatchItem) {
   const setCustomText = useBatchPosterframeStore(state => state.setCustomText)
   const markUpdated = useBatchPosterframeStore(state => state.markUpdated)
   const markFailed = useBatchPosterframeStore(state => state.markFailed)
+  const updatingKey = useBatchPosterframeStore(state => state.updatingKey)
+  const setUpdating = useBatchPosterframeStore(state => state.setUpdating)
 
   // Sticky across the batch: the same choice the other surfaces share.
   const { template, setTemplate } = usePosterframeTemplate()
@@ -123,7 +125,9 @@ export function useBatchPosterframeEditor(item: BatchItem) {
     setConfirmOpen(false)
   }
 
-  const working = status === 'working'
+  // The store knows about a request that outlived this component (the page
+  // unmounted and came back mid-upload); it must not be offered a second one.
+  const working = status === 'working' || updatingKey === item.key
 
   const unavailableReason =
     folderReason ??
@@ -157,6 +161,7 @@ export function useBatchPosterframeEditor(item: BatchItem) {
 
     setStatus('working')
     setError(null)
+    setUpdating(item.key)
 
     let bytes: Uint8Array
     try {
@@ -170,6 +175,7 @@ export function useBatchPosterframeEditor(item: BatchItem) {
           ? renderError.message
           : 'Could not render the poster frame.'
       logger.error('Poster frame render failed:', renderError)
+      setUpdating(null)
       setStatus('error')
       setError(message)
       return
@@ -190,6 +196,7 @@ export function useBatchPosterframeEditor(item: BatchItem) {
     if (!outcome.ok) {
       logger.error('Poster frame upload failed:', outcome.error)
       markFailed(item.key, outcome.error)
+      setUpdating(null)
       setStatus('error')
       setError(outcome.error)
       return
@@ -206,6 +213,7 @@ export function useBatchPosterframeEditor(item: BatchItem) {
     }
 
     markUpdated(item.key, posterFrameUrl)
+    setUpdating(null)
     setStatus('success')
     setError(null)
     toast.success(`Poster frame set on ${item.title ?? videoId}.`)
@@ -250,6 +258,8 @@ export function useBatchPosterframeEditor(item: BatchItem) {
     confirmUpdate,
     retry: runUpdate,
     status,
+    /** True while this row's update is in flight, in this mount or an earlier one. */
+    working,
     error
   }
 }
