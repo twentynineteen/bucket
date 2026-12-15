@@ -23,7 +23,7 @@ import {
   checkBrowseAllowed,
   runBrowseRequest
 } from '../internal/sproutRateBudget'
-import { currentPosterFrameUrl, NO_API_KEY_REASON } from '../internal/sproutVideoHelpers'
+import { NO_API_KEY_REASON, sproutPosterFrames } from '../internal/sproutVideoHelpers'
 import { useBatchPosterframeStore } from './useBatchPosterframeStore'
 
 /** Wait before re-trying rows refused while the budget is nearly spent. */
@@ -72,7 +72,7 @@ export function useBatchPosterframeFetch() {
           inFlight.delete(key)
           markFetched(key, {
             title: details.title,
-            posterFrameUrl: currentPosterFrameUrl(details)
+            posterFrameUrls: sproutPosterFrames(details)
           })
         })
         .catch((error: unknown) => {

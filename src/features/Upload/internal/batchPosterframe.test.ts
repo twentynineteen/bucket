@@ -9,6 +9,8 @@ import {
   parseBatchInput,
   posterFrameDisplayUrl,
   posterFrameText,
+  shownPosterFrameUrl,
+  stepPosterFrameIndex,
   summariseBatch,
   type BatchItem
 } from './batchPosterframe'
@@ -19,7 +21,8 @@ function item(overrides: Partial<BatchItem>): BatchItem {
     raw: 'abc123',
     videoId: 'abc123',
     title: null,
-    posterFrameUrl: null,
+    posterFrameUrls: [],
+    posterFrameIndex: 0,
     posterFrameVersion: 0,
     status: 'ready',
     error: null,
@@ -109,5 +112,24 @@ describe('describeFetchError', () => {
       'API returned error: 404 Not Found'
     )
     expect(describeFetchError('')).toBe('Could not fetch this video from Sprout.')
+  })
+})
+
+describe('shownPosterFrameUrl', () => {
+  it('is the frame at the pane index, or null when the row has none', () => {
+    const frames = ['https://cdn/start.jpg', 'https://cdn/custom.jpg']
+    expect(
+      shownPosterFrameUrl(item({ posterFrameUrls: frames, posterFrameIndex: 1 }))
+    ).toBe('https://cdn/custom.jpg')
+    expect(shownPosterFrameUrl(item({}))).toBeNull()
+  })
+})
+
+describe('stepPosterFrameIndex', () => {
+  it('wraps at both ends and stays put with nothing to step through', () => {
+    expect(stepPosterFrameIndex(0, 1, 3)).toBe(1)
+    expect(stepPosterFrameIndex(2, 1, 3)).toBe(0)
+    expect(stepPosterFrameIndex(0, -1, 3)).toBe(2)
+    expect(stepPosterFrameIndex(0, 1, 0)).toBe(0)
   })
 })

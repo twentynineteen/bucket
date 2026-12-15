@@ -22,6 +22,9 @@ import { sproutVideoReferenceToId } from './parseSproutVideoUrl'
 export type BatchItemStatus =
   'invalid' | 'loading' | 'fetch-failed' | 'ready' | 'updated' | 'skipped' | 'failed'
 
+/** Texts common enough to deserve a button under the text box. */
+export const POSTER_FRAME_TEXT_PRESETS = ['Introduction', 'Module overview'] as const
+
 /** Whether the frame text follows the video title or the user's own words. */
 export type BatchTextMode = 'title' | 'custom'
 
@@ -31,12 +34,15 @@ export interface BatchItem {
   /** What the user pasted, shown on invalid rows. */
   raw: string
   videoId: string | null
-  title: string | null
   /**
-   * The poster frame on Sprout: the one found at fetch time, replaced by the
-   * read-back after an update. Null while unknown or when Sprout has none yet.
+   * Every poster frame Sprout holds for the video, as found at fetch time and
+   * replaced by the read-back after an update. Empty while unknown or when
+   * Sprout has none yet.
    */
-  posterFrameUrl: string | null
+  posterFrameUrls: string[]
+  /** The entry the "current on Sprout" pane shows; starts on the last, where an upload lands. */
+  posterFrameIndex: number
+  title: string | null
   /**
    * Bumped after every update. Sprout reuses the same asset URL for a changed
    * image, so this is the only way the refreshed frame becomes visible.
@@ -77,7 +83,8 @@ export function parseBatchInput(input: string): BatchItem[] {
       raw,
       videoId,
       title: null,
-      posterFrameUrl: null,
+      posterFrameUrls: [],
+      posterFrameIndex: 0,
       posterFrameVersion: 0,
       status: videoId ? 'loading' : 'invalid',
       error: null,
@@ -95,6 +102,28 @@ export function posterFrameText(
 ): string {
   if (item.textMode === 'custom') return item.customText
   return titleToPosterFrameText(item.title ?? '')
+}
+
+/** The frame the "current on Sprout" pane shows, null when there is none. */
+export function shownPosterFrameUrl(
+  item: Pick<BatchItem, 'posterFrameUrls' | 'posterFrameIndex'>
+): string | null {
+  return item.posterFrameUrls[item.posterFrameIndex] || null
+}
+
+/** The entry a row opens on: the last frame, where an uploaded poster frame lands. */
+export function lastPosterFrameIndex(posterFrameUrls: readonly string[]): number {
+  return Math.max(posterFrameUrls.length - 1, 0)
+}
+
+/** Moves through the frames in either direction, wrapping at both ends. */
+export function stepPosterFrameIndex(
+  index: number,
+  delta: number,
+  count: number
+): number {
+  if (count <= 0) return 0
+  return (((index + delta) % count) + count) % count
 }
 
 /**

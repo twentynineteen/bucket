@@ -8,14 +8,16 @@ import { selectCurrentItem, useBatchPosterframeStore } from './useBatchPosterfra
 
 const store = useBatchPosterframeStore
 
+const NO_FRAMES = { posterFrameUrls: [] }
+
 function stageTwoReadyRows() {
   store.getState().setInput('abc123\ndef456\njunk!')
   store.getState().stage()
   store.getState().markFetched('abc123', {
     title: 'IB - Video 1',
-    posterFrameUrl: 'https://cdn/abc.jpg'
+    posterFrameUrls: ['https://cdn/abc-start.jpg', 'https://cdn/abc.jpg']
   })
-  store.getState().markFetched('def456', { title: 'IB - Video 2', posterFrameUrl: null })
+  store.getState().markFetched('def456', { title: 'IB - Video 2', ...NO_FRAMES })
 }
 
 describe('useBatchPosterframeStore', () => {
@@ -33,8 +35,8 @@ describe('useBatchPosterframeStore', () => {
     expect(store.getState().phase).toBe('staging')
     expect(store.getState().items).toHaveLength(4)
 
-    store.getState().markFetched('abc123', { title: 'One', posterFrameUrl: null })
-    store.getState().markFetched('def456', { title: 'Two', posterFrameUrl: null })
+    store.getState().markFetched('abc123', { title: 'One', ...NO_FRAMES })
+    store.getState().markFetched('def456', { title: 'Two', ...NO_FRAMES })
     store.getState().markFetchFailed('ghi789', 'API returned error: 404')
     store.getState().start()
 
@@ -50,10 +52,10 @@ describe('useBatchPosterframeStore', () => {
     store.getState().retryFetch('abc123')
     expect(store.getState().items[0].status).toBe('loading')
 
-    store.getState().markFetched('abc123', { title: 'One', posterFrameUrl: null })
+    store.getState().markFetched('abc123', { title: 'One', ...NO_FRAMES })
     store.getState().start()
     store.getState().markUpdated('abc123', null)
-    store.getState().markFetched('abc123', { title: 'Stale', posterFrameUrl: null })
+    store.getState().markFetched('abc123', { title: 'Stale', ...NO_FRAMES })
     expect(store.getState().items[0].status).toBe('updated')
     expect(store.getState().items[0].title).toBe('One')
   })
@@ -77,14 +79,29 @@ describe('useBatchPosterframeStore', () => {
   it('skip never downgrades an updated row', () => {
     stageTwoReadyRows()
     store.getState().start()
-    store.getState().markUpdated('abc123', 'https://cdn/new.jpg')
+    store.getState().markUpdated('abc123', null)
     store.getState().skip()
     expect(store.getState().items[0].status).toBe('updated')
   })
 
-  it('an update keeps the URL on file when the read-back gave none, and always moves the version on', () => {
+  it('the pane starts on the last frame and steps through the rest, wrapping', () => {
+    stageTwoReadyRows()
+    expect(store.getState().items[0].posterFrameIndex).toBe(1)
+
+    store.getState().stepPosterFrame('abc123', 1)
+    expect(store.getState().items[0].posterFrameIndex).toBe(0)
+    store.getState().stepPosterFrame('abc123', -1)
+    expect(store.getState().items[0].posterFrameIndex).toBe(1)
+
+    // A row without frames has nowhere to go.
+    store.getState().stepPosterFrame('def456', 1)
+    expect(store.getState().items[1].posterFrameIndex).toBe(0)
+  })
+
+  it('an update keeps the frames on file when the read-back gave none, and always moves the version on', () => {
     stageTwoReadyRows()
     store.getState().start()
+    store.getState().stepPosterFrame('abc123', 1)
     const fetchedVersion = store.getState().items[0].posterFrameVersion
     expect(fetchedVersion).toBeGreaterThan(0)
 
@@ -92,14 +109,19 @@ describe('useBatchPosterframeStore', () => {
     store.getState().markUpdated('abc123', null)
     expect(store.getState().items[0]).toMatchObject({
       status: 'updated',
-      posterFrameUrl: 'https://cdn/abc.jpg',
+      posterFrameUrls: ['https://cdn/abc-start.jpg', 'https://cdn/abc.jpg'],
+      posterFrameIndex: 1,
       posterFrameVersion: fetchedVersion + 1000
     })
 
     vi.spyOn(Date, 'now').mockReturnValue(fetchedVersion + 2000)
-    store.getState().markUpdated('abc123', 'https://cdn/changed.jpg')
+    // A read-back puts the pane back on the last frame, where the upload landed.
+    store
+      .getState()
+      .markUpdated('abc123', ['https://cdn/abc-start.jpg', 'https://cdn/changed.jpg'])
     expect(store.getState().items[0]).toMatchObject({
-      posterFrameUrl: 'https://cdn/changed.jpg',
+      posterFrameUrls: ['https://cdn/abc-start.jpg', 'https://cdn/changed.jpg'],
+      posterFrameIndex: 1,
       posterFrameVersion: fetchedVersion + 2000
     })
   })
@@ -111,7 +133,7 @@ describe('useBatchPosterframeStore', () => {
     store.getState().setInput('abc123')
     store.getState().stage()
 
-    store.getState().markUpdated('abc123', 'https://cdn/late.jpg')
+    store.getState().markUpdated('abc123', ['https://cdn/late.jpg'])
     store.getState().markFailed('abc123', 'late failure')
     expect(store.getState().items[0]).toMatchObject({ status: 'loading', error: null })
   })

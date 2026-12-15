@@ -25,22 +25,16 @@ export function resolveSproutVideoId(videoLink: VideoLink): string | null {
 }
 
 /**
- * The poster frame Sprout is showing for a video. `poster_frames` holds every
- * frame the video has, auto-generated ones first, so its first entry is a
- * frame from the start of the video rather than the chosen one;
- * `selected_poster_frame_number` says which entry is in use. Falls back to
- * the first entry when the index is missing or out of range.
+ * Every poster frame Sprout holds for a video, in Sprout's order: the
+ * auto-generated frames first, then uploads. A custom poster frame lands at
+ * the end, so the last entry is the one in use once one has been set.
  */
+export function sproutPosterFrames(details: SproutVideoDetails): string[] {
+  return details.assets?.poster_frames ?? []
+}
+
+/** The poster frame in use: the last one Sprout holds, null when it has none. */
 export function currentPosterFrameUrl(details: SproutVideoDetails): string | null {
-  const frames = details.assets?.poster_frames ?? []
-  const index = details.selected_poster_frame_number
-  if (
-    typeof index === 'number' &&
-    Number.isInteger(index) &&
-    index >= 0 &&
-    index < frames.length
-  ) {
-    return frames[index] || null
-  }
-  return frames[0] || null
+  const frames = sproutPosterFrames(details)
+  return frames[frames.length - 1] || null
 }

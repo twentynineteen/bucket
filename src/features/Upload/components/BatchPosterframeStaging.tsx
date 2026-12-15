@@ -12,6 +12,7 @@ import { Button } from '@shared/ui/button'
 import { AlertTriangle, ListChecks, Loader2, Pencil, RefreshCw } from 'lucide-react'
 import {
   posterFrameDisplayUrl,
+  shownPosterFrameUrl,
   type BatchItem,
   type BatchItemStatus
 } from '../internal/batchPosterframe'
@@ -39,6 +40,22 @@ function statusVariant(
 /** One row's status as a badge, shared by the staging list and the summary. */
 export function BatchStatusBadge({ status }: { status: BatchItemStatus }) {
   return <Badge variant={statusVariant(status)}>{STATUS_LABELS[status]}</Badge>
+}
+
+/** The frame Sprout shows for the row, cache-busted like the wizard pane. */
+function RowThumbnail({ item }: { item: BatchItem }) {
+  const url = shownPosterFrameUrl(item)
+  return (
+    <div className="bg-muted/30 border-border aspect-video w-24 shrink-0 overflow-hidden rounded border">
+      {url && (
+        <img
+          src={posterFrameDisplayUrl(url, item.posterFrameVersion)}
+          alt=""
+          className="h-full w-full object-cover"
+        />
+      )}
+    </div>
+  )
 }
 
 export interface BatchPosterframeStagingProps {
@@ -114,18 +131,7 @@ export function BatchPosterframeStaging({
         <ul className="divide-border divide-y">
           {items.map(item => (
             <li key={item.key} className="flex items-center gap-3 py-2">
-              <div className="bg-muted/30 border-border aspect-video w-24 shrink-0 overflow-hidden rounded border">
-                {item.posterFrameUrl && (
-                  <img
-                    src={posterFrameDisplayUrl(
-                      item.posterFrameUrl,
-                      item.posterFrameVersion
-                    )}
-                    alt=""
-                    className="h-full w-full object-cover"
-                  />
-                )}
-              </div>
+              <RowThumbnail item={item} />
               <div className="min-w-0 flex-1">
                 <p className="text-foreground truncate text-sm font-medium">
                   {item.title ?? item.raw}
