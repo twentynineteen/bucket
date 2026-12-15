@@ -6,6 +6,7 @@
  * Upload/usePosterframeSproutUpload (#308).
  */
 import type { VideoLink } from '@features/Baker'
+import type { SproutVideoDetails } from '@shared/types'
 import { sproutVideoIdFromUrl } from '@shared/utils'
 
 export const NO_SPROUT_ID_REASON =
@@ -21,4 +22,25 @@ export const NO_API_KEY_REASON =
  */
 export function resolveSproutVideoId(videoLink: VideoLink): string | null {
   return videoLink.sproutVideoId?.trim() || sproutVideoIdFromUrl(videoLink.url)
+}
+
+/**
+ * The poster frame Sprout is showing for a video. `poster_frames` holds every
+ * frame the video has, auto-generated ones first, so its first entry is a
+ * frame from the start of the video rather than the chosen one;
+ * `selected_poster_frame_number` says which entry is in use. Falls back to
+ * the first entry when the index is missing or out of range.
+ */
+export function currentPosterFrameUrl(details: SproutVideoDetails): string | null {
+  const frames = details.assets?.poster_frames ?? []
+  const index = details.selected_poster_frame_number
+  if (
+    typeof index === 'number' &&
+    Number.isInteger(index) &&
+    index >= 0 &&
+    index < frames.length
+  ) {
+    return frames[index] || null
+  }
+  return frames[0] || null
 }

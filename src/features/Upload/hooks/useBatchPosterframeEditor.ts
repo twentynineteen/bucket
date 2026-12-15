@@ -22,7 +22,7 @@ import {
   posterFrameFileStem,
   sendPosterFrameWithRetry
 } from '../internal/posterFrame'
-import { NO_API_KEY_REASON } from '../internal/sproutVideoHelpers'
+import { currentPosterFrameUrl, NO_API_KEY_REASON } from '../internal/sproutVideoHelpers'
 import type { PosterFrameStatus } from '../types'
 import { useBatchPosterframeStore } from './useBatchPosterframeStore'
 import { usePosterframeSource } from './usePosterframeSource'
@@ -168,7 +168,7 @@ export function useBatchPosterframeEditor(item: BatchItem) {
     let posterFrameUrl: string | null = null
     try {
       const details = await fetchSproutVideoDetails(videoId, apiKey)
-      posterFrameUrl = details.assets?.poster_frames?.[0] || null
+      posterFrameUrl = currentPosterFrameUrl(details)
     } catch (detailsError) {
       logger.warn('Could not re-read the Sprout poster frame URL:', detailsError)
     }

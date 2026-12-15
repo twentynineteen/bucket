@@ -21,6 +21,7 @@ import {
   posterFrameFileStem,
   sendPosterFrameWithRetry
 } from '../internal/posterFrame'
+import { currentPosterFrameUrl } from '../internal/sproutVideoHelpers'
 import type { PosterFrameRunResult, PosterFrameStatus } from '../types'
 import { usePosterframeSource } from './usePosterframeSource'
 
@@ -197,7 +198,7 @@ export function usePosterFrameForUpload({
       let posterFrameUrl: string | null = null
       try {
         const details = await fetchSproutVideoDetails(videoId, apiKey)
-        posterFrameUrl = details.assets?.poster_frames?.[0] || null
+        posterFrameUrl = currentPosterFrameUrl(details)
       } catch (detailsError) {
         logger.warn('Could not re-read the Sprout poster frame URL:', detailsError)
       }
