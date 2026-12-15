@@ -12,9 +12,11 @@ import { create } from 'zustand'
 import {
   parseBatchInput,
   posterFrameText,
+  stepPosterFrameIndex,
   type BatchItem,
   type BatchTextMode
 } from '../internal/batchPosterframe'
+import type { SproutPosterFrames } from '../internal/sproutVideoHelpers'
 
 /** Which screen the editor is on. */
 type BatchPhase = 'input' | 'staging' | 'wizard' | 'summary'
@@ -39,10 +41,9 @@ export interface BatchPosterframeState {
   stage: () => void
   /** Back to the textarea with the input intact. */
   editList: () => void
-  markFetched: (
-    key: string,
-    details: { title: string; posterFrameUrl: string | null }
-  ) => void
+  markFetched: (key: string, details: { title: string } & SproutPosterFrames) => void
+  /** Moves the "current on Sprout" pane through the frames, wrapping. */
+  stepPosterFrame: (key: string, delta: number) => void
   markFetchFailed: (key: string, error: string) => void
   retryFetch: (key: string) => void
   /** Sets every fetch-failed row back to loading in one go. */
@@ -58,10 +59,11 @@ export interface BatchPosterframeState {
   setTextMode: (key: string, mode: BatchTextMode) => void
   setCustomText: (key: string, text: string) => void
   /**
-   * Records an accepted update. A null URL keeps the one on file (Sprout
-   * reuses it) and still bumps the version so the pane reloads.
+   * Records an accepted update. Null frames (the read-back failed) keep the
+   * ones on file, since Sprout reuses the URL, and still bump the version so
+   * the pane reloads.
    */
-  markUpdated: (key: string, posterFrameUrl: string | null) => void
+  markUpdated: (key: string, frames: SproutPosterFrames | null) => void
   markFailed: (key: string, error: string) => void
   setUpdating: (key: string | null) => void
   /** Reopens the wizard on one row, from the summary's retry. */
@@ -103,7 +105,7 @@ export const useBatchPosterframeStore = create<BatchPosterframeState>((set, get)
 
   editList: () => set({ phase: 'input', items: [], wizardKeys: [], currentIndex: 0 }),
 
-  markFetched: (key, { title, posterFrameUrl }) =>
+  markFetched: (key, { title, posterFrameUrls, selectedPosterFrameIndex }) =>
     set(state => ({
       items: updateItem(state.items, key, item =>
         // A retry that lands after the batch moved on must not resurrect a row.
@@ -111,7 +113,9 @@ export const useBatchPosterframeStore = create<BatchPosterframeState>((set, get)
           ? {
               ...item,
               title,
-              posterFrameUrl,
+              posterFrameUrls,
+              selectedPosterFrameIndex,
+              posterFrameIndex: selectedPosterFrameIndex ?? 0,
               // A timestamp, not a counter: a counter restarts per batch, so a
               // video updated in an earlier batch would show its cached frame.
               posterFrameVersion: Date.now(),
@@ -203,7 +207,7 @@ export const useBatchPosterframeStore = create<BatchPosterframeState>((set, get)
   // Both verdict writes are guarded: a request that lands after the batch was
   // replaced must not turn a freshly pasted row with the same id into an
   // "updated" row that never loads.
-  markUpdated: (key, posterFrameUrl) =>
+  markUpdated: (key, frames) =>
     set(state => ({
       items: updateItem(state.items, key, item =>
         WIZARD_STATUSES.has(item.status)
@@ -211,11 +215,25 @@ export const useBatchPosterframeStore = create<BatchPosterframeState>((set, get)
               ...item,
               status: 'updated',
               error: null,
-              posterFrameUrl: posterFrameUrl ?? item.posterFrameUrl,
+              ...(frames ?? {}),
+              // Back on the frame Sprout now shows: the one just uploaded.
+              posterFrameIndex: frames?.selectedPosterFrameIndex ?? item.posterFrameIndex,
               posterFrameVersion: Date.now()
             }
           : item
       )
+    })),
+
+  stepPosterFrame: (key, delta) =>
+    set(state => ({
+      items: updateItem(state.items, key, item => ({
+        ...item,
+        posterFrameIndex: stepPosterFrameIndex(
+          item.posterFrameIndex,
+          delta,
+          item.posterFrameUrls.length
+        )
+      }))
     })),
 
   markFailed: (key, error) =>

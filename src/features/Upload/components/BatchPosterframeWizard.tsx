@@ -28,20 +28,30 @@ import {
   SelectTrigger,
   SelectValue
 } from '@shared/ui/select'
+import { logger } from '@shared/utils'
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   CloudUpload,
+  ExternalLink,
   Loader2,
   RefreshCw,
   SkipForward,
   XCircle
 } from 'lucide-react'
 import { useState, type RefObject } from 'react'
+import { openExternalUrl } from '../api'
 import { useBatchPosterframeEditor } from '../hooks/useBatchPosterframeEditor'
-import { posterFrameDisplayUrl, type BatchItem } from '../internal/batchPosterframe'
+import { useBatchPosterframeStore } from '../hooks/useBatchPosterframeStore'
+import {
+  posterFrameDisplayUrl,
+  shownPosterFrameUrl,
+  type BatchItem
+} from '../internal/batchPosterframe'
 import {
   POSTERFRAME_TEMPLATE_IDS,
   POSTERFRAME_TEMPLATES
@@ -62,20 +72,76 @@ export interface BatchPosterframeWizardProps {
   onAbandon: () => void
 }
 
+function sproutVideoPageUrl(videoId: string): string {
+  return `https://sproutvideo.com/videos/${videoId}`
+}
+
+function openSproutVideoPage(videoId: string): void {
+  openExternalUrl(sproutVideoPageUrl(videoId)).catch((error: unknown) => {
+    logger.warn('Could not open the Sprout video page:', error)
+  })
+}
+
+/** Steps through every frame Sprout holds, so the chosen one can be found. */
+function FrameStepper({ item }: { item: BatchItem }) {
+  const stepPosterFrame = useBatchPosterframeStore(state => state.stepPosterFrame)
+  const count = item.posterFrameUrls.length
+  const isSelected = item.posterFrameIndex === item.selectedPosterFrameIndex
+
+  return (
+    <div className="mt-3 flex items-center justify-between gap-2">
+      <Button
+        variant="outline"
+        size="sm"
+        aria-label="Previous poster frame"
+        onClick={() => stepPosterFrame(item.key, -1)}
+      >
+        <ChevronLeft className="h-4 w-4" />
+      </Button>
+      <p className="text-muted-foreground text-xs" aria-live="polite">
+        Frame {item.posterFrameIndex + 1} of {count}
+        {isSelected ? ' · selected on Sprout' : ''}
+      </p>
+      <Button
+        variant="outline"
+        size="sm"
+        aria-label="Next poster frame"
+        onClick={() => stepPosterFrame(item.key, 1)}
+      >
+        <ChevronRight className="h-4 w-4" />
+      </Button>
+    </div>
+  )
+}
+
 function CurrentFramePane({ item }: { item: BatchItem }) {
-  const currentUrl = item.posterFrameUrl
-    ? posterFrameDisplayUrl(item.posterFrameUrl, item.posterFrameVersion)
+  const shownUrl = shownPosterFrameUrl(item)
+  const currentUrl = shownUrl
+    ? posterFrameDisplayUrl(shownUrl, item.posterFrameVersion)
     : null
 
   return (
     <section className="bg-card border-border rounded-xl border p-4 shadow-sm">
-      <div className="mb-3">
-        <h3 className="text-foreground text-sm font-semibold">Current on Sprout</h3>
-        <p className="text-muted-foreground mt-0.5 text-xs">
-          {item.status === 'updated'
-            ? 'Refreshed after your update.'
-            : 'The poster frame this video has now.'}
-        </p>
+      <div className="mb-3 flex items-start justify-between gap-2">
+        <div>
+          <h3 className="text-foreground text-sm font-semibold">Current on Sprout</h3>
+          <p className="text-muted-foreground mt-0.5 text-xs">
+            {item.status === 'updated'
+              ? 'Refreshed after your update.'
+              : 'The frame Sprout shows, and the others it holds.'}
+          </p>
+        </div>
+        {item.videoId && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="shrink-0 gap-1.5"
+            onClick={() => openSproutVideoPage(item.videoId ?? '')}
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            Open on Sprout
+          </Button>
+        )}
       </div>
       {currentUrl ? (
         <img
@@ -90,6 +156,7 @@ function CurrentFramePane({ item }: { item: BatchItem }) {
           </p>
         </div>
       )}
+      {item.posterFrameUrls.length > 1 && <FrameStepper item={item} />}
     </section>
   )
 }

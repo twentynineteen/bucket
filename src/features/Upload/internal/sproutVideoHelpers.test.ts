@@ -4,7 +4,7 @@
 
 import type { SproutVideoDetails } from '@shared/types'
 import { describe, expect, it } from 'vitest'
-import { currentPosterFrameUrl } from './sproutVideoHelpers'
+import { currentPosterFrameUrl, sproutPosterFrames } from './sproutVideoHelpers'
 
 function details(overrides: Partial<SproutVideoDetails>): SproutVideoDetails {
   return {
@@ -54,5 +54,33 @@ describe('currentPosterFrameUrl', () => {
 
   it('returns null when the video has no poster frames yet', () => {
     expect(currentPosterFrameUrl(details({ selected_poster_frame_number: 0 }))).toBeNull()
+  })
+})
+
+describe('sproutPosterFrames', () => {
+  it('keeps every frame in order and points at the selected one', () => {
+    expect(
+      sproutPosterFrames(
+        details({
+          assets: { poster_frames: ['https://cdn/start.jpg', 'https://cdn/custom.jpg'] },
+          selected_poster_frame_number: 1
+        })
+      )
+    ).toEqual({
+      posterFrameUrls: ['https://cdn/start.jpg', 'https://cdn/custom.jpg'],
+      selectedPosterFrameIndex: 1
+    })
+  })
+
+  it('falls back to the first frame for a missing index, and to none when there are no frames', () => {
+    expect(
+      sproutPosterFrames(
+        details({ assets: { poster_frames: ['https://cdn/start.jpg'] } })
+      ).selectedPosterFrameIndex
+    ).toBe(0)
+    expect(sproutPosterFrames(details({ selected_poster_frame_number: 0 }))).toEqual({
+      posterFrameUrls: [],
+      selectedPosterFrameIndex: null
+    })
   })
 })

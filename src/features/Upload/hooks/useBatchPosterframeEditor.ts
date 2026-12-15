@@ -22,7 +22,11 @@ import {
   posterFrameFileStem,
   sendPosterFrameWithRetry
 } from '../internal/posterFrame'
-import { currentPosterFrameUrl, NO_API_KEY_REASON } from '../internal/sproutVideoHelpers'
+import {
+  NO_API_KEY_REASON,
+  sproutPosterFrames,
+  type SproutPosterFrames
+} from '../internal/sproutVideoHelpers'
 import type { PosterFrameStatus } from '../types'
 import { useBatchPosterframeStore } from './useBatchPosterframeStore'
 import { usePosterframeSource } from './usePosterframeSource'
@@ -165,15 +169,15 @@ export function useBatchPosterframeEditor(item: BatchItem) {
 
     // Sprout is the irreversible step: a failed read-back still counts as
     // success, and the version bump alone makes the pane reload.
-    let posterFrameUrl: string | null = null
+    let frames: SproutPosterFrames | null = null
     try {
       const details = await fetchSproutVideoDetails(videoId, apiKey)
-      posterFrameUrl = currentPosterFrameUrl(details)
+      frames = sproutPosterFrames(details)
     } catch (detailsError) {
       logger.warn('Could not re-read the Sprout poster frame URL:', detailsError)
     }
 
-    markUpdated(item.key, posterFrameUrl)
+    markUpdated(item.key, frames)
     setUpdating(null)
     setStatus('success')
     setError(null)
