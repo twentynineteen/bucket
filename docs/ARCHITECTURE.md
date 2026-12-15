@@ -218,6 +218,7 @@ bucket/
 │   │   │   ├── mod.rs
 │   │   │   └── macos_copyfile.rs   # macOS-optimized file copying
 │   │   │
+│   │   ├── http_client.rs          # One pooled reqwest client for the Sprout commands (managed state)
 │   │   ├── media.rs                # Media file handling (VideoLink, TrelloCard types)
 │   │   ├── lib.rs                  # Library root
 │   │   └── main.rs                 # App entry point + command registration
@@ -800,7 +801,7 @@ Key Rust crates:
 
 - `tauri`: Desktop app framework
 - `tokio`: Async runtime
-- `reqwest`: HTTP client (Trello, Sprout Video APIs)
+- `reqwest`: HTTP client (Trello, Sprout Video APIs). The Sprout commands borrow one pooled client from Tauri managed state (`src-tauri/src/http_client.rs`) and set their deadline per request, so back-to-back calls reuse a connection
 - `rusqlite`: SQLite database (embeddings)
 - `serde`/`serde_json`: JSON serialisation
 - `chrono`: Date/time handling

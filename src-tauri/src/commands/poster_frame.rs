@@ -5,12 +5,13 @@
 //! frontend canvas, so these commands only move bytes: one to Sprout, one
 //! (optionally) into the project's `Graphics/` folder.
 
-use reqwest::{multipart, Client};
+use app_lib::http_client::SproutHttp;
+use reqwest::multipart;
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use tauri::command;
+use tauri::{command, State};
 
 /// Failure detail for a poster frame request. The HTTP status is kept
 /// separate from the message so the frontend can decide whether a retry is
@@ -43,11 +44,9 @@ pub async fn set_sprout_poster_frame(
     api_key: String,
     image_bytes: Vec<u8>,
     file_name: Option<String>,
+    http: State<'_, SproutHttp>,
 ) -> Result<(), PosterFrameError> {
-    let client = Client::builder()
-        .timeout(Duration::from_secs(120))
-        .build()
-        .map_err(|e| transport_error(format!("Failed to create HTTP client: {}", e)))?;
+    let client = http.client();
 
     let part = multipart::Part::bytes(image_bytes)
         .file_name(file_name.unwrap_or_else(|| "posterframe.jpg".to_string()))
@@ -61,6 +60,7 @@ pub async fn set_sprout_poster_frame(
             "https://api.sproutvideo.com/v1/videos/{}",
             video_id
         ))
+        .timeout(Duration::from_secs(120))
         .header("SproutVideo-Api-Key", api_key)
         .multipart(form)
         .send()
