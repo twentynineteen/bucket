@@ -70,7 +70,10 @@ export function useBatchPosterframeFetch() {
           // slot still held here would stall the next row until nothing else
           // changed.
           inFlight.delete(key)
-          markFetched(key, { title: details.title, ...sproutPosterFrames(details) })
+          markFetched(key, {
+            title: details.title,
+            posterFrameUrls: sproutPosterFrames(details)
+          })
         })
         .catch((error: unknown) => {
           inFlight.delete(key)

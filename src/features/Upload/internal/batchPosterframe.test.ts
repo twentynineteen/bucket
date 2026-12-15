@@ -22,7 +22,6 @@ function item(overrides: Partial<BatchItem>): BatchItem {
     videoId: 'abc123',
     title: null,
     posterFrameUrls: [],
-    selectedPosterFrameIndex: null,
     posterFrameIndex: 0,
     posterFrameVersion: 0,
     status: 'ready',

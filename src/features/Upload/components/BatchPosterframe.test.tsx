@@ -128,12 +128,11 @@ describe('BatchPosterframe', () => {
       title: TITLES[videoId] ?? videoId,
       duration: 1,
       created_at: '',
-      // The first entry is the auto-generated frame; the selected index is the
-      // one Sprout shows, and the one the pane must load.
+      // The first entry is the auto-generated frame; an upload lands last, and
+      // the last is the one the pane must load.
       assets: {
         poster_frames: [`https://cdn/${videoId}-start.jpg`, `https://cdn/${videoId}.jpg`]
-      },
-      selected_poster_frame_number: 1
+      }
     }))
     vi.mocked(setSproutPosterFrame).mockResolvedValue(undefined)
     vi.mocked(posterFrameFontAvailable).mockResolvedValue(true)
@@ -211,13 +210,13 @@ describe('BatchPosterframe', () => {
     )
   })
 
-  it('steps through every frame Sprout holds, starting on the selected one, and opens the video on Sprout', async () => {
+  it('steps through every frame Sprout holds, starting on the last, and opens the video on Sprout', async () => {
     const user = userEvent.setup()
     renderPage()
     await stageTwoVideos(user)
     await user.click(screen.getByRole('button', { name: /start checking/i }))
 
-    expect(screen.getByText(/frame 2 of 2 · selected on sprout/i)).toBeInTheDocument()
+    expect(screen.getByText(/^frame 2 of 2$/i)).toBeInTheDocument()
     const current = () => screen.getByRole('img', { name: /current poster frame for/i })
     expect(current().getAttribute('src')).toMatch(/^https:\/\/cdn\/abc123\.jpg\?v=\d+$/)
 
@@ -229,10 +228,33 @@ describe('BatchPosterframe', () => {
 
     // Wraps round rather than stopping at the end.
     await user.click(screen.getByRole('button', { name: /previous poster frame/i }))
-    expect(screen.getByText(/frame 2 of 2 · selected on sprout/i)).toBeInTheDocument()
+    expect(screen.getByText(/^frame 2 of 2$/i)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /open on sprout/i }))
     expect(openExternalUrl).toHaveBeenCalledWith('https://sproutvideo.com/videos/abc123')
+  })
+
+  it('the preset buttons set custom text, and reset returns to the title', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await stageTwoVideos(user)
+    await user.click(screen.getByRole('button', { name: /start checking/i }))
+    const text = () => screen.getByRole('textbox', { name: 'Poster frame text' })
+
+    await user.click(screen.getByRole('button', { name: /^introduction$/i }))
+    expect(text()).toHaveValue('Introduction')
+    expect(screen.getByRole('radio', { name: /custom text/i })).toBeChecked()
+
+    await user.click(screen.getByRole('button', { name: /^module overview$/i }))
+    expect(text()).toHaveValue('Module overview')
+
+    await user.click(screen.getByRole('button', { name: /reset to default/i }))
+    expect(text()).toHaveValue('Video 1')
+    expect(screen.getByRole('radio', { name: /use video title/i })).toBeChecked()
+
+    // Reset dropped the custom text, so custom starts again from the title.
+    await user.click(screen.getByRole('radio', { name: /custom text/i }))
+    expect(text()).toHaveValue('Video 1')
   })
 
   it('custom text belongs to one video, and "update without confirming" skips the dialog', async () => {

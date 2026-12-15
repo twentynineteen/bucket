@@ -22,6 +22,9 @@ import { sproutVideoReferenceToId } from './parseSproutVideoUrl'
 export type BatchItemStatus =
   'invalid' | 'loading' | 'fetch-failed' | 'ready' | 'updated' | 'skipped' | 'failed'
 
+/** Texts common enough to deserve a button under the text box. */
+export const POSTER_FRAME_TEXT_PRESETS = ['Introduction', 'Module overview'] as const
+
 /** Whether the frame text follows the video title or the user's own words. */
 export type BatchTextMode = 'title' | 'custom'
 
@@ -37,9 +40,7 @@ export interface BatchItem {
    * Sprout has none yet.
    */
   posterFrameUrls: string[]
-  /** The entry Sprout shows, null when it has none. */
-  selectedPosterFrameIndex: number | null
-  /** The entry the "current on Sprout" pane shows; starts on the selected one. */
+  /** The entry the "current on Sprout" pane shows; starts on the last, where an upload lands. */
   posterFrameIndex: number
   title: string | null
   /**
@@ -83,7 +84,6 @@ export function parseBatchInput(input: string): BatchItem[] {
       videoId,
       title: null,
       posterFrameUrls: [],
-      selectedPosterFrameIndex: null,
       posterFrameIndex: 0,
       posterFrameVersion: 0,
       status: videoId ? 'loading' : 'invalid',
@@ -109,6 +109,11 @@ export function shownPosterFrameUrl(
   item: Pick<BatchItem, 'posterFrameUrls' | 'posterFrameIndex'>
 ): string | null {
   return item.posterFrameUrls[item.posterFrameIndex] || null
+}
+
+/** The entry a row opens on: the last frame, where an uploaded poster frame lands. */
+export function lastPosterFrameIndex(posterFrameUrls: readonly string[]): number {
+  return Math.max(posterFrameUrls.length - 1, 0)
 }
 
 /** Moves through the frames in either direction, wrapping at both ends. */

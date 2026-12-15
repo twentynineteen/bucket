@@ -24,37 +24,17 @@ export function resolveSproutVideoId(videoLink: VideoLink): string | null {
   return videoLink.sproutVideoId?.trim() || sproutVideoIdFromUrl(videoLink.url)
 }
 
-export interface SproutPosterFrames {
-  /** Every frame Sprout holds for the video, in Sprout's order. */
-  posterFrameUrls: string[]
-  /** Index of the frame Sprout shows, or null when it has none. */
-  selectedPosterFrameIndex: number | null
-}
-
 /**
- * The poster frames Sprout holds for a video and which one it shows.
- * `poster_frames` lists every frame, auto-generated ones first, so the first
- * entry is a frame from the start of the video rather than the chosen one;
- * `selected_poster_frame_number` says which entry is in use. An index that is
- * missing or out of range falls back to the first entry.
+ * Every poster frame Sprout holds for a video, in Sprout's order: the
+ * auto-generated frames first, then uploads. A custom poster frame lands at
+ * the end, so the last entry is the one in use once one has been set.
  */
-export function sproutPosterFrames(details: SproutVideoDetails): SproutPosterFrames {
-  const posterFrameUrls = details.assets?.poster_frames ?? []
-  if (posterFrameUrls.length === 0) {
-    return { posterFrameUrls, selectedPosterFrameIndex: null }
-  }
-  const index = details.selected_poster_frame_number
-  const valid =
-    typeof index === 'number' &&
-    Number.isInteger(index) &&
-    index >= 0 &&
-    index < posterFrameUrls.length
-  return { posterFrameUrls, selectedPosterFrameIndex: valid ? index : 0 }
+export function sproutPosterFrames(details: SproutVideoDetails): string[] {
+  return details.assets?.poster_frames ?? []
 }
 
-/** The poster frame Sprout is showing for a video, null when it has none. */
+/** The poster frame in use: the last one Sprout holds, null when it has none. */
 export function currentPosterFrameUrl(details: SproutVideoDetails): string | null {
-  const { posterFrameUrls, selectedPosterFrameIndex } = sproutPosterFrames(details)
-  if (selectedPosterFrameIndex === null) return null
-  return posterFrameUrls[selectedPosterFrameIndex] || null
+  const frames = sproutPosterFrames(details)
+  return frames[frames.length - 1] || null
 }

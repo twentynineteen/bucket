@@ -22,11 +22,7 @@ import {
   posterFrameFileStem,
   sendPosterFrameWithRetry
 } from '../internal/posterFrame'
-import {
-  NO_API_KEY_REASON,
-  sproutPosterFrames,
-  type SproutPosterFrames
-} from '../internal/sproutVideoHelpers'
+import { NO_API_KEY_REASON, sproutPosterFrames } from '../internal/sproutVideoHelpers'
 import type { PosterFrameStatus } from '../types'
 import { useBatchPosterframeStore } from './useBatchPosterframeStore'
 import { usePosterframeSource } from './usePosterframeSource'
@@ -169,7 +165,7 @@ export function useBatchPosterframeEditor(item: BatchItem) {
 
     // Sprout is the irreversible step: a failed read-back still counts as
     // success, and the version bump alone makes the pane reload.
-    let frames: SproutPosterFrames | null = null
+    let frames: string[] | null = null
     try {
       const details = await fetchSproutVideoDetails(videoId, apiKey)
       frames = sproutPosterFrames(details)
@@ -213,6 +209,16 @@ export function useBatchPosterframeEditor(item: BatchItem) {
     setTextMode: (mode: BatchItem['textMode']) => setTextMode(item.key, mode),
     customText: item.customText,
     setCustomText: (value: string) => setCustomText(item.key, value),
+    /** One of the preset texts: switches the row to custom text with it. */
+    usePresetText: (value: string) => {
+      setTextMode(item.key, 'custom')
+      setCustomText(item.key, value)
+    },
+    /** Back to the title, dropping any custom text for this row. */
+    resetText: () => {
+      setTextMode(item.key, 'title')
+      setCustomText(item.key, '')
+    },
     confirmEach,
     setConfirmEach,
     confirmOpen,

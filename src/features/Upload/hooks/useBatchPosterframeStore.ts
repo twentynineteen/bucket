@@ -10,13 +10,13 @@
 
 import { create } from 'zustand'
 import {
+  lastPosterFrameIndex,
   parseBatchInput,
   posterFrameText,
   stepPosterFrameIndex,
   type BatchItem,
   type BatchTextMode
 } from '../internal/batchPosterframe'
-import type { SproutPosterFrames } from '../internal/sproutVideoHelpers'
 
 /** Which screen the editor is on. */
 type BatchPhase = 'input' | 'staging' | 'wizard' | 'summary'
@@ -41,7 +41,10 @@ export interface BatchPosterframeState {
   stage: () => void
   /** Back to the textarea with the input intact. */
   editList: () => void
-  markFetched: (key: string, details: { title: string } & SproutPosterFrames) => void
+  markFetched: (
+    key: string,
+    details: { title: string; posterFrameUrls: string[] }
+  ) => void
   /** Moves the "current on Sprout" pane through the frames, wrapping. */
   stepPosterFrame: (key: string, delta: number) => void
   markFetchFailed: (key: string, error: string) => void
@@ -60,10 +63,10 @@ export interface BatchPosterframeState {
   setCustomText: (key: string, text: string) => void
   /**
    * Records an accepted update. Null frames (the read-back failed) keep the
-   * ones on file, since Sprout reuses the URL, and still bump the version so
-   * the pane reloads.
+   * ones on file and still bump the version so the pane reloads. Either way
+   * the pane goes back to the last frame, where the upload landed.
    */
-  markUpdated: (key: string, frames: SproutPosterFrames | null) => void
+  markUpdated: (key: string, posterFrameUrls: string[] | null) => void
   markFailed: (key: string, error: string) => void
   setUpdating: (key: string | null) => void
   /** Reopens the wizard on one row, from the summary's retry. */
@@ -105,7 +108,7 @@ export const useBatchPosterframeStore = create<BatchPosterframeState>((set, get)
 
   editList: () => set({ phase: 'input', items: [], wizardKeys: [], currentIndex: 0 }),
 
-  markFetched: (key, { title, posterFrameUrls, selectedPosterFrameIndex }) =>
+  markFetched: (key, { title, posterFrameUrls }) =>
     set(state => ({
       items: updateItem(state.items, key, item =>
         // A retry that lands after the batch moved on must not resurrect a row.
@@ -114,8 +117,7 @@ export const useBatchPosterframeStore = create<BatchPosterframeState>((set, get)
               ...item,
               title,
               posterFrameUrls,
-              selectedPosterFrameIndex,
-              posterFrameIndex: selectedPosterFrameIndex ?? 0,
+              posterFrameIndex: lastPosterFrameIndex(posterFrameUrls),
               // A timestamp, not a counter: a counter restarts per batch, so a
               // video updated in an earlier batch would show its cached frame.
               posterFrameVersion: Date.now(),
@@ -207,7 +209,7 @@ export const useBatchPosterframeStore = create<BatchPosterframeState>((set, get)
   // Both verdict writes are guarded: a request that lands after the batch was
   // replaced must not turn a freshly pasted row with the same id into an
   // "updated" row that never loads.
-  markUpdated: (key, frames) =>
+  markUpdated: (key, posterFrameUrls) =>
     set(state => ({
       items: updateItem(state.items, key, item =>
         WIZARD_STATUSES.has(item.status)
@@ -215,9 +217,10 @@ export const useBatchPosterframeStore = create<BatchPosterframeState>((set, get)
               ...item,
               status: 'updated',
               error: null,
-              ...(frames ?? {}),
-              // Back on the frame Sprout now shows: the one just uploaded.
-              posterFrameIndex: frames?.selectedPosterFrameIndex ?? item.posterFrameIndex,
+              posterFrameUrls: posterFrameUrls ?? item.posterFrameUrls,
+              posterFrameIndex: lastPosterFrameIndex(
+                posterFrameUrls ?? item.posterFrameUrls
+              ),
               posterFrameVersion: Date.now()
             }
           : item

@@ -8,15 +8,14 @@ import { selectCurrentItem, useBatchPosterframeStore } from './useBatchPosterfra
 
 const store = useBatchPosterframeStore
 
-const NO_FRAMES = { posterFrameUrls: [], selectedPosterFrameIndex: null }
+const NO_FRAMES = { posterFrameUrls: [] }
 
 function stageTwoReadyRows() {
   store.getState().setInput('abc123\ndef456\njunk!')
   store.getState().stage()
   store.getState().markFetched('abc123', {
     title: 'IB - Video 1',
-    posterFrameUrls: ['https://cdn/abc-start.jpg', 'https://cdn/abc.jpg'],
-    selectedPosterFrameIndex: 1
+    posterFrameUrls: ['https://cdn/abc-start.jpg', 'https://cdn/abc.jpg']
   })
   store.getState().markFetched('def456', { title: 'IB - Video 2', ...NO_FRAMES })
 }
@@ -85,7 +84,7 @@ describe('useBatchPosterframeStore', () => {
     expect(store.getState().items[0].status).toBe('updated')
   })
 
-  it('the pane starts on the frame Sprout selected and steps through the rest, wrapping', () => {
+  it('the pane starts on the last frame and steps through the rest, wrapping', () => {
     stageTwoReadyRows()
     expect(store.getState().items[0].posterFrameIndex).toBe(1)
 
@@ -111,16 +110,15 @@ describe('useBatchPosterframeStore', () => {
     expect(store.getState().items[0]).toMatchObject({
       status: 'updated',
       posterFrameUrls: ['https://cdn/abc-start.jpg', 'https://cdn/abc.jpg'],
-      posterFrameIndex: 0,
+      posterFrameIndex: 1,
       posterFrameVersion: fetchedVersion + 1000
     })
 
     vi.spyOn(Date, 'now').mockReturnValue(fetchedVersion + 2000)
-    // A read-back puts the pane back on the frame Sprout now shows.
-    store.getState().markUpdated('abc123', {
-      posterFrameUrls: ['https://cdn/abc-start.jpg', 'https://cdn/changed.jpg'],
-      selectedPosterFrameIndex: 1
-    })
+    // A read-back puts the pane back on the last frame, where the upload landed.
+    store
+      .getState()
+      .markUpdated('abc123', ['https://cdn/abc-start.jpg', 'https://cdn/changed.jpg'])
     expect(store.getState().items[0]).toMatchObject({
       posterFrameUrls: ['https://cdn/abc-start.jpg', 'https://cdn/changed.jpg'],
       posterFrameIndex: 1,
@@ -135,10 +133,7 @@ describe('useBatchPosterframeStore', () => {
     store.getState().setInput('abc123')
     store.getState().stage()
 
-    store.getState().markUpdated('abc123', {
-      posterFrameUrls: ['https://cdn/late.jpg'],
-      selectedPosterFrameIndex: 0
-    })
+    store.getState().markUpdated('abc123', ['https://cdn/late.jpg'])
     store.getState().markFailed('abc123', 'late failure')
     expect(store.getState().items[0]).toMatchObject({ status: 'loading', error: null })
   })

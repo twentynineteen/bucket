@@ -48,6 +48,7 @@ import { openExternalUrl } from '../api'
 import { useBatchPosterframeEditor } from '../hooks/useBatchPosterframeEditor'
 import { useBatchPosterframeStore } from '../hooks/useBatchPosterframeStore'
 import {
+  POSTER_FRAME_TEXT_PRESETS,
   posterFrameDisplayUrl,
   shownPosterFrameUrl,
   type BatchItem
@@ -82,11 +83,10 @@ function openSproutVideoPage(videoId: string): void {
   })
 }
 
-/** Steps through every frame Sprout holds, so the chosen one can be found. */
+/** Steps through every frame Sprout holds, for comparison. */
 function FrameStepper({ item }: { item: BatchItem }) {
   const stepPosterFrame = useBatchPosterframeStore(state => state.stepPosterFrame)
   const count = item.posterFrameUrls.length
-  const isSelected = item.posterFrameIndex === item.selectedPosterFrameIndex
 
   return (
     <div className="mt-3 flex items-center justify-between gap-2">
@@ -100,7 +100,6 @@ function FrameStepper({ item }: { item: BatchItem }) {
       </Button>
       <p className="text-muted-foreground text-xs" aria-live="polite">
         Frame {item.posterFrameIndex + 1} of {count}
-        {isSelected ? ' · selected on Sprout' : ''}
       </p>
       <Button
         variant="outline"
@@ -128,7 +127,7 @@ function CurrentFramePane({ item }: { item: BatchItem }) {
           <p className="text-muted-foreground mt-0.5 text-xs">
             {item.status === 'updated'
               ? 'Refreshed after your update.'
-              : 'The frame Sprout shows, and the others it holds.'}
+              : 'Opens on the last frame, where an uploaded poster frame lands.'}
           </p>
         </div>
         {item.videoId && (
@@ -279,6 +278,22 @@ function EditorControls({ editor, working }: { editor: BatchEditor; working: boo
           readOnly={editor.textMode === 'title'}
           maxLength={200}
         />
+        <div className="flex flex-wrap gap-2">
+          {POSTER_FRAME_TEXT_PRESETS.map(preset => (
+            <Button
+              key={preset}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => editor.usePresetText(preset)}
+            >
+              {preset}
+            </Button>
+          ))}
+          <Button type="button" variant="ghost" size="sm" onClick={editor.resetText}>
+            Reset to default
+          </Button>
+        </div>
         <p className="text-muted-foreground text-xs">
           {editor.textMode === 'title'
             ? 'The part of the title after the last hyphen.'
