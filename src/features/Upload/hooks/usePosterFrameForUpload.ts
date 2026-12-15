@@ -8,11 +8,9 @@
  */
 
 import { logger, titleToPosterFrameText } from '@shared/utils'
-import { useQuery } from '@tanstack/react-query'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import {
   fetchSproutVideoDetails,
-  posterFrameFontAvailable,
   savePosterFrameCopy,
   setSproutPosterFrame
 } from '../api'
@@ -24,11 +22,7 @@ import {
   sendPosterFrameWithRetry
 } from '../internal/posterFrame'
 import type { PosterFrameRunResult, PosterFrameStatus } from '../types'
-import { useBackgroundFolder } from './useBackgroundFolder'
-import { useFileSelection } from './useFileSelection'
-import { usePosterframeAutoRedraw } from './usePosterframeAutoRedraw'
-import { usePosterframeCanvas } from './usePosterframeCanvas'
-import { usePosterframeTemplate } from './usePosterframeTemplate'
+import { usePosterframeSource } from './usePosterframeSource'
 
 const PREFS_KEY = 'posterframe-upload-preferences'
 
@@ -85,69 +79,22 @@ export function usePosterFrameForUpload({
 
   const text = ownText ?? titleToPosterFrameText(videoTitle)
 
-  // The Classic/Rebrand choice, shared with the Posterframe page (#189).
-  const { template, setTemplate } = usePosterframeTemplate()
-
-  // The folder path itself is no longer needed here: the hook reports its own
-  // reason, already worded with the path in it (issue #166 B6.1).
-  const { files: backgrounds, reason: folderReason } = useBackgroundFolder(template)
-  const { selectedFilePath, selectedFileBlob, selectFile, clearSelection } =
-    useFileSelection()
-  const { canvasRef, draw, offAspect } = usePosterframeCanvas()
-
+  // The frame itself (template, folder, background, canvas, font) comes from
+  // the hook every poster frame surface shares; this hook adds only where
+  // the frame goes.
   const {
-    data: fontAvailable,
-    isPending: fontCheckPending,
-    isError: fontCheckFailed
-  } = useQuery({
-    queryKey: ['posterframe', 'font-available'],
-    queryFn: posterFrameFontAvailable,
-    staleTime: Infinity,
-    // A missing font file is as deterministic as a missing folder, so retrying
-    // only delays the message (issue #166 B6.6).
-    retry: false
-  })
-
-  // Keep the preview in step with the chosen background, text and template.
-  usePosterframeAutoRedraw({
+    template,
+    setTemplate,
+    backgrounds,
+    selectedFilePath,
+    selectedFileBlob,
+    selectFile,
+    canvasRef,
     draw,
-    imageUrl: selectedFileBlob,
-    title: text,
-    templateId: template
-  })
-
-  // Default to the first background in the folder (B2.2).
-  useEffect(() => {
-    if (!selectedFilePath && backgrounds.length > 0) {
-      selectFile(backgrounds[0])
-    }
-  }, [backgrounds, selectedFilePath, selectFile])
-
-  // Never hold a selection the folder no longer offers, or the dialog reports
-  // itself unavailable while still carrying a background (issue #166 B4.1).
-  useEffect(() => {
-    if (selectedFilePath && !backgrounds.includes(selectedFilePath)) {
-      clearSelection()
-    }
-  }, [backgrounds, selectedFilePath, clearSelection])
-
-  // The folder hook already reports its own state, including which of "not
-  // configured", "cannot read" and "no images" applies; deriving it again from
-  // truthiness here is what made a missing folder report as empty (#166 B6.1).
-  // Font problems are reported only once the folder is known to be fine, and
-  // neither is claimed while its own check is in flight.
-  const unavailableReason =
-    folderReason ??
-    (fontCheckFailed
-      ? 'Could not check whether the poster frame font is installed.'
-      : fontCheckPending
-        ? null
-        : !fontAvailable
-          ? 'Poster frame text requires Cabrito.otf in ~/Library/Fonts.'
-          : null)
-
-  const available =
-    unavailableReason === null && fontAvailable === true && backgrounds.length > 0
+    offAspect,
+    unavailableReason,
+    available
+  } = usePosterframeSource(text)
 
   const setEnabled = useCallback((enabled: boolean) => {
     setPreferences(current => {

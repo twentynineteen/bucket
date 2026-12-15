@@ -14,7 +14,6 @@
  */
 
 import { useSproutVideoApiKey } from '@shared/hooks'
-import { isRateLimited } from '@shared/lib'
 import { logger } from '@shared/utils'
 import { useCallback, useEffect, useState } from 'react'
 import { fetchSproutVideoDetails } from '../api'
@@ -22,7 +21,6 @@ import { BATCH_FETCH_CONCURRENCY, describeFetchError } from '../internal/batchPo
 import {
   BudgetError,
   checkBrowseAllowed,
-  recordRateLimited,
   runBrowseRequest
 } from '../internal/sproutRateBudget'
 import { NO_API_KEY_REASON } from '../internal/sproutVideoHelpers'
@@ -100,9 +98,8 @@ export function useBatchPosterframeFetch() {
             return
           }
 
-          // A 429 here opens the shared cooloff so folder browsing elsewhere
-          // backs off too; the row itself just reports and offers a retry.
-          if (isRateLimited(error)) recordRateLimited()
+          // A 429 has already opened the shared cooloff inside api.ts; the row
+          // itself just reports and offers a retry.
           logger.warn(`Could not fetch Sprout video ${videoId}:`, error)
           markFetchFailed(key, describeFetchError(error))
         })

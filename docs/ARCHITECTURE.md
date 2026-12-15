@@ -508,7 +508,8 @@ src-tauri/         motion/encoder.rs: ffmpeg stdin pipe for .mov
 Application State
 ├── Global State (Zustand)
 │   ├── useBreadcrumbStore        # Breadcrumbs UI state (current file, edit mode)
-│   └── useAppStore               # App settings (Ollama URL, theme, etc.)
+│   ├── useAppStore               # App settings (Ollama URL, theme, etc.)
+│   └── useBatchPosterframeStore  # Batch poster frame rows and wizard position (Upload, session only)
 │
 ├── Server State (React Query)
 │   ├── Breadcrumbs queries       # Read/write breadcrumbs files

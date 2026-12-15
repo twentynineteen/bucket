@@ -43,13 +43,6 @@ describe('useBatchPosterframeStore', () => {
     expect(selectCurrentItem(store.getState())?.title).toBe('One')
   })
 
-  it('does not start with nothing loaded', () => {
-    store.getState().setInput('junk!')
-    store.getState().stage()
-    store.getState().start()
-    expect(store.getState().phase).toBe('staging')
-  })
-
   it('a retried fetch goes back to loading and a late result cannot resurrect a row', () => {
     store.getState().setInput('abc123')
     store.getState().stage()

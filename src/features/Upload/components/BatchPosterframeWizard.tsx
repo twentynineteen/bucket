@@ -46,6 +46,7 @@ import {
   POSTERFRAME_TEMPLATE_IDS,
   POSTERFRAME_TEMPLATES
 } from '../internal/posterframeTemplates'
+import { PosterframeAspectWarning } from './PosterframeAspectWarning'
 
 type BatchEditor = Omit<ReturnType<typeof useBatchPosterframeEditor>, 'canvasRef'>
 
@@ -126,15 +127,11 @@ function NewFramePane({
           </p>
         </div>
       )}
-      {offAspect && previewImageUrl && (
-        <p role="alert" className="text-warning mt-3 flex items-start gap-1.5 text-xs">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>
-            This background is not 16:9, so the title text may sit oddly on the final
-            thumbnail.
-          </span>
-        </p>
-      )}
+      <PosterframeAspectWarning
+        offAspect={offAspect}
+        hasPreview={previewImageUrl !== null}
+        className="mt-3"
+      />
     </section>
   )
 }

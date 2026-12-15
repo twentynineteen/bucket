@@ -11,14 +11,9 @@
 
 import { useSproutVideoApiKey } from '@shared/hooks'
 import { logger } from '@shared/utils'
-import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
-import {
-  fetchSproutVideoDetails,
-  posterFrameFontAvailable,
-  setSproutPosterFrame
-} from '../api'
+import { fetchSproutVideoDetails, setSproutPosterFrame } from '../api'
 import { posterFrameText, type BatchItem } from '../internal/batchPosterframe'
 import {
   exportCanvasJpegUnder,
@@ -29,19 +24,13 @@ import {
 } from '../internal/posterFrame'
 import { NO_API_KEY_REASON } from '../internal/sproutVideoHelpers'
 import type { PosterFrameStatus } from '../types'
-import { useBackgroundFolder } from './useBackgroundFolder'
 import { useBatchPosterframeStore } from './useBatchPosterframeStore'
-import { useFileSelection } from './useFileSelection'
-import { usePosterframeAutoRedraw } from './usePosterframeAutoRedraw'
-import { usePosterframeCanvas } from './usePosterframeCanvas'
-import { usePosterframeTemplate } from './usePosterframeTemplate'
+import { usePosterframeSource } from './usePosterframeSource'
 
 /** Remembered between sessions: a workflow preference, not a safety setting. */
 const CONFIRM_EACH_KEY = 'posterframe-batch-confirm-each'
 
 const NO_TEXT_REASON = 'Enter the text that goes on the poster frame.'
-const FONT_UNKNOWN_REASON = 'Could not check whether the poster frame font is installed.'
-const FONT_MISSING_REASON = 'Poster frame text requires Cabrito.otf in ~/Library/Fonts.'
 
 function readConfirmEach(): boolean {
   try {
@@ -69,40 +58,22 @@ export function useBatchPosterframeEditor(item: BatchItem) {
   const updatingKey = useBatchPosterframeStore(state => state.updatingKey)
   const setUpdating = useBatchPosterframeStore(state => state.setUpdating)
 
-  // Sticky across the batch: the same choice the other surfaces share.
-  const { template, setTemplate } = usePosterframeTemplate()
-  const { files: backgrounds, reason: folderReason } = useBackgroundFolder(template)
-  const { selectedFilePath, selectedFileBlob, selectFile, clearSelection } =
-    useFileSelection()
-  const { canvasRef, draw, offAspect } = usePosterframeCanvas()
-
-  const {
-    data: fontAvailable,
-    isPending: fontCheckPending,
-    isError: fontCheckFailed
-  } = useQuery({
-    queryKey: ['posterframe', 'font-available'],
-    queryFn: posterFrameFontAvailable,
-    staleTime: Infinity,
-    retry: false
-  })
-
   const text = posterFrameText(item)
 
-  usePosterframeAutoRedraw({
+  // Template and background are sticky across the batch: the source hook
+  // holds them, and only the text changes from row to row.
+  const {
+    template,
+    setTemplate,
+    backgrounds,
+    selectedFilePath,
+    selectedFileBlob,
+    selectFile,
+    canvasRef,
     draw,
-    imageUrl: selectedFileBlob,
-    title: text,
-    templateId: template
-  })
-
-  useEffect(() => {
-    if (!selectedFilePath && backgrounds.length > 0) selectFile(backgrounds[0])
-  }, [backgrounds, selectedFilePath, selectFile])
-
-  useEffect(() => {
-    if (selectedFilePath && !backgrounds.includes(selectedFilePath)) clearSelection()
-  }, [backgrounds, selectedFilePath, clearSelection])
+    offAspect,
+    unavailableReason
+  } = usePosterframeSource(text)
 
   const [confirmEach, setConfirmEachState] = useState(readConfirmEach)
   const setConfirmEach = (value: boolean) => {
@@ -128,16 +99,6 @@ export function useBatchPosterframeEditor(item: BatchItem) {
   // The store knows about a request that outlived this component (the page
   // unmounted and came back mid-upload); it must not be offered a second one.
   const working = status === 'working' || updatingKey === item.key
-
-  const unavailableReason =
-    folderReason ??
-    (fontCheckFailed
-      ? FONT_UNKNOWN_REASON
-      : fontCheckPending
-        ? null
-        : !fontAvailable
-          ? FONT_MISSING_REASON
-          : null)
 
   const blockedReason = !apiKey
     ? NO_API_KEY_REASON

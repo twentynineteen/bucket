@@ -104,9 +104,9 @@ describe('summariseBatch', () => {
 })
 
 describe('describeFetchError', () => {
-  it('passes through a message and falls back for an empty rejection', () => {
-    expect(describeFetchError(new Error('API returned error: 404'))).toBe(
-      'API returned error: 404'
+  it('shows the bare string the Tauri command rejects with, and falls back for an empty one', () => {
+    expect(describeFetchError('API returned error: 404 Not Found')).toBe(
+      'API returned error: 404 Not Found'
     )
     expect(describeFetchError('')).toBe('Could not fetch this video from Sprout.')
   })
