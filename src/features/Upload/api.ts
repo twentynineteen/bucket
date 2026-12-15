@@ -19,6 +19,7 @@ import {
   writeFile,
   writeTextFile
 } from '@tauri-apps/plugin-fs'
+import { openUrl } from '@tauri-apps/plugin-opener'
 import {
   recordBudget,
   recordRateLimited,
@@ -118,14 +119,24 @@ export async function getFolders(
   })
 }
 
+/**
+ * Fetches one video's details. A 429 opens the shared browse cooloff here, as
+ * `getFolders` does, so every caller feeds it rather than only the ones that
+ * remember to.
+ */
 export async function fetchSproutVideoDetails(
   videoId: string,
   apiKey: string
 ): Promise<SproutVideoDetails> {
-  return invoke<SproutVideoDetails>('fetch_sprout_video_details', {
-    videoId,
-    apiKey
-  })
+  try {
+    return await invoke<SproutVideoDetails>('fetch_sprout_video_details', {
+      videoId,
+      apiKey
+    })
+  } catch (error) {
+    if (isRateLimited(error)) recordRateLimited()
+    throw error
+  }
 }
 
 export async function openFolder(path: string): Promise<void> {
@@ -376,4 +387,9 @@ export async function writeFolderIndexTo(path: string, index: unknown): Promise<
 /** Reads an exported index from an arbitrary path. Rejects if unreadable. */
 export async function readFolderIndexFrom(path: string): Promise<unknown> {
   return JSON.parse(await readTextFile(path))
+}
+
+/** Opens a URL in the system browser. */
+export async function openExternalUrl(url: string): Promise<void> {
+  return openUrl(url)
 }

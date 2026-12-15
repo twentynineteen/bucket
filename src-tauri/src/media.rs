@@ -103,6 +103,12 @@ pub struct SproutVideoDetails {
     /// Asset URLs including thumbnails
     pub assets: SproutAssets,
 
+    /// Index into `assets.poster_frames` of the frame Sprout is showing: the
+    /// first entry is the auto-generated frame from the start of the video,
+    /// not the chosen one. Optional so a response without it still parses.
+    #[serde(default)]
+    pub selected_poster_frame_number: Option<usize>,
+
     /// ISO 8601 timestamp of video creation
     pub created_at: String,
 }

@@ -65,27 +65,7 @@ import {
   POSTERFRAME_TEMPLATE_IDS,
   POSTERFRAME_TEMPLATES
 } from '../internal/posterframeTemplates'
-
-/**
- * Off-aspect notice for the live preview (issue #189 B4.2). A warning, not a
- * block: the layout scales by height and still renders, but the design
- * assumes 16:9. Owns its visibility so the page component stays simple.
- */
-const AspectWarning: React.FC<{ offAspect: boolean; hasPreview: boolean }> = ({
-  offAspect,
-  hasPreview
-}) => {
-  if (!offAspect || !hasPreview) return null
-  return (
-    <p role="alert" className="text-warning mb-3 flex items-start gap-1.5 text-xs">
-      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-      <span>
-        This background is not 16:9, so the title text may sit oddly on the final
-        thumbnail.
-      </span>
-    </p>
-  )
-}
+import { PosterframeAspectWarning } from './PosterframeAspectWarning'
 
 /**
  * Why this page cannot hand Sprout a frame yet (issue #142 B2.1, B2.3).
@@ -630,7 +610,7 @@ const PosterframeContent: React.FC = () => {
                       </p>
                     </div>
 
-                    <AspectWarning
+                    <PosterframeAspectWarning
                       offAspect={offAspect}
                       hasPreview={!!selectedFileBlob}
                     />

@@ -160,7 +160,7 @@ bucket/
 │   │       ├── types.ts
 │   │       ├── index.ts
 │   │       ├── __contracts__/
-│   │       ├── components/         # UploadSprout, Posterframe, UploadOtter
+│   │       ├── components/         # UploadSprout, Posterframe, BatchPosterframe, UploadOtter
 │   │       ├── hooks/
 │   │       └── internal/
 │   │
@@ -218,6 +218,7 @@ bucket/
 │   │   │   ├── mod.rs
 │   │   │   └── macos_copyfile.rs   # macOS-optimized file copying
 │   │   │
+│   │   ├── http_client.rs          # One pooled reqwest client for the Sprout commands (managed state)
 │   │   ├── media.rs                # Media file handling (VideoLink, TrelloCard types)
 │   │   ├── lib.rs                  # Library root
 │   │   └── main.rs                 # App entry point + command registration
@@ -508,7 +509,8 @@ src-tauri/         motion/encoder.rs: ffmpeg stdin pipe for .mov
 Application State
 ├── Global State (Zustand)
 │   ├── useBreadcrumbStore        # Breadcrumbs UI state (current file, edit mode)
-│   └── useAppStore               # App settings (Ollama URL, theme, etc.)
+│   ├── useAppStore               # App settings (Ollama URL, theme, etc.)
+│   └── useBatchPosterframeStore  # Batch poster frame rows and wizard position (Upload, session only)
 │
 ├── Server State (React Query)
 │   ├── Breadcrumbs queries       # Read/write breadcrumbs files
@@ -799,7 +801,7 @@ Key Rust crates:
 
 - `tauri`: Desktop app framework
 - `tokio`: Async runtime
-- `reqwest`: HTTP client (Trello, Sprout Video APIs)
+- `reqwest`: HTTP client (Trello, Sprout Video APIs). The Sprout commands borrow one pooled client from Tauri managed state (`src-tauri/src/http_client.rs`) and set their deadline per request, so back-to-back calls reuse a connection
 - `rusqlite`: SQLite database (embeddings)
 - `serde`/`serde_json`: JSON serialisation
 - `chrono`: Date/time handling
