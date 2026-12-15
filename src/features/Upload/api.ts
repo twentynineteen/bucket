@@ -118,14 +118,24 @@ export async function getFolders(
   })
 }
 
+/**
+ * Fetches one video's details. A 429 opens the shared browse cooloff here, as
+ * `getFolders` does, so every caller feeds it rather than only the ones that
+ * remember to.
+ */
 export async function fetchSproutVideoDetails(
   videoId: string,
   apiKey: string
 ): Promise<SproutVideoDetails> {
-  return invoke<SproutVideoDetails>('fetch_sprout_video_details', {
-    videoId,
-    apiKey
-  })
+  try {
+    return await invoke<SproutVideoDetails>('fetch_sprout_video_details', {
+      videoId,
+      apiKey
+    })
+  } catch (error) {
+    if (isRateLimited(error)) recordRateLimited()
+    throw error
+  }
 }
 
 export async function openFolder(path: string): Promise<void> {

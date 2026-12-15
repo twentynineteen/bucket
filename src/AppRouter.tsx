@@ -31,6 +31,9 @@ const Settings = React.lazy(() =>
 const Posterframe = React.lazy(() =>
   import('@features/Upload').then(m => ({ default: m.Posterframe }))
 )
+const BatchPosterframe = React.lazy(() =>
+  import('@features/Upload').then(m => ({ default: m.BatchPosterframe }))
+)
 const UploadOtter = React.lazy(() =>
   import('@features/Upload').then(m => ({ default: m.UploadOtter }))
 )
@@ -136,6 +139,7 @@ export const AppRouter: React.FC = () => {
           <Route index element={<Navigate to="/upload/sprout" replace />} />
           <Route path="sprout" element={<UploadSprout />} />
           <Route path="posterframe" element={<Posterframe />} />
+          <Route path="posterframe-batch" element={<BatchPosterframe />} />
           <Route path="trello" element={<UploadTrello />} />
           <Route path="otter" element={<UploadOtter />} />
           <Route path="kavanagh" element={<KavanaghPage />} />

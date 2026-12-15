@@ -88,6 +88,10 @@ const data = {
           url: '/upload/posterframe'
         },
         {
+          title: 'Batch posterframes',
+          url: '/upload/posterframe-batch'
+        },
+        {
           title: 'Trello',
           url: '/upload/trello'
         },

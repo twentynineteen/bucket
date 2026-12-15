@@ -3,6 +3,8 @@
 export { default as UploadSprout } from './components/UploadSprout'
 /** Page for generating and customizing video poster frames */
 export { default as Posterframe } from './components/Posterframe'
+/** Page for replacing poster frames on a pasted list of Sprout videos, one at a time */
+export { default as BatchPosterframe } from './components/BatchPosterframe'
 /** Page for uploading transcripts to Otter.ai integration */
 export { default as UploadOtter } from './components/UploadOtter'
 /** Picker for choosing which Sprout folder an upload lands in */
