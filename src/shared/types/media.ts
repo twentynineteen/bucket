@@ -100,6 +100,12 @@ export interface SproutVideoDetails {
   /** Asset URLs including thumbnails */
   assets: SproutAssets
 
+  /**
+   * Index into `assets.poster_frames` of the frame Sprout is showing. Null
+   * when the response did not carry it.
+   */
+  selected_poster_frame_number?: number | null
+
   /** ISO 8601 timestamp of video creation */
   created_at: string
 }

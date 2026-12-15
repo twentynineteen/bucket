@@ -126,7 +126,12 @@ describe('BatchPosterframe', () => {
       title: TITLES[videoId] ?? videoId,
       duration: 1,
       created_at: '',
-      assets: { poster_frames: [`https://cdn/${videoId}.jpg`] }
+      // The first entry is the auto-generated frame; the selected index is the
+      // one Sprout shows, and the one the pane must load.
+      assets: {
+        poster_frames: [`https://cdn/${videoId}-start.jpg`, `https://cdn/${videoId}.jpg`]
+      },
+      selected_poster_frame_number: 1
     }))
     vi.mocked(setSproutPosterFrame).mockResolvedValue(undefined)
     vi.mocked(posterFrameFontAvailable).mockResolvedValue(true)
