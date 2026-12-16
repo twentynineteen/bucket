@@ -103,7 +103,7 @@ jobs:
           - platform: 'macos-15' # Apple Silicon runner for native arm64 builds
             args: '--target aarch64-apple-darwin'
             target: 'aarch64-apple-darwin'
-          - platform: 'macos-15' # Intel builds on Apple Silicon runner with cross-compilation
+          - platform: 'macos-15-intel' # Native Intel runner: a separate pool from the capacity-constrained arm64 one
             args: '--target x86_64-apple-darwin'
             target: 'x86_64-apple-darwin'
 
