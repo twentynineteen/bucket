@@ -11,6 +11,7 @@
  * ownership is derived from the Rust module a command is DEFINED in:
  *
  *   commands/system.rs      -> shared-permitted (e.g. get_username)
+ *   commands/credentials.rs -> shared-permitted (called by shared/utils/credentials.ts)
  *   commands/sprout_upload.rs, poster_frame.rs, ... -> feature-owned
  *
  * `main.rs`'s `generate_handler![...]` is a flat list with no ownership
@@ -37,7 +38,10 @@ import {
 const SHARED_DIR = join(REPO_ROOT, 'src/shared')
 
 /** Rust modules whose commands shared code may call directly. */
-const SHARED_PERMITTED_MODULES = new Set(['commands/system.rs'])
+const SHARED_PERMITTED_MODULES = new Set([
+  'commands/system.rs',
+  'commands/credentials.rs'
+])
 
 /** Maps each `#[command]` fn to the Rust file that defines it. */
 function buildCommandOwnership(): Map<string, string> {

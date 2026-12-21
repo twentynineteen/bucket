@@ -29,6 +29,8 @@ export interface TrelloBoardSelectorProps {
   placeholder?: string
   /** Optional CSS class name */
   className?: string
+  /** Prevents changing the board */
+  disabled?: boolean
 }
 
 /**
@@ -40,7 +42,8 @@ export function TrelloBoardSelector({
   onValueChange,
   label = 'Trello Board',
   placeholder = 'Select a board',
-  className
+  className,
+  disabled = false
 }: TrelloBoardSelectorProps) {
   const { boards, isLoading, error } = useTrelloBoards()
 
@@ -116,7 +119,7 @@ export function TrelloBoardSelector({
           {label}
         </Label>
       )}
-      <Select value={value} onValueChange={onValueChange}>
+      <Select value={value} onValueChange={onValueChange} disabled={disabled}>
         <SelectTrigger
           id="trello-board-selector"
           className="w-full"

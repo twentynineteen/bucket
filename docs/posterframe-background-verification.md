@@ -84,8 +84,8 @@ This is the case that mocks cannot model. Do not skip it.
 3. Reopen Bucket, go to Settings.
 4. **Expect** the banner "Could not read your saved settings", every section
    still rendered, and **every Save button disabled**. This last point matters:
-   a Save here would overwrite the file with a single field and destroy the
-   Sprout key and Trello token that are still sitting in it.
+   a Save here would overwrite the file with a single field and lose the other
+   settings still sitting in it.
 5. Posterframe.
 6. **Expect** "Could not read your settings, so the background folder is
    unknown", and **not** "No default background folder configured". Those two

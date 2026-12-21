@@ -103,9 +103,7 @@ export async function setupSproutMocks(
 
     // plugin:fs|read_text_file returns BYTES, which the plugin then decodes.
     // Returning a string here yields garbage after Uint8Array.from().
-    const apiKeysBytes = Array.from(
-      new TextEncoder().encode(JSON.stringify({ sproutVideo: cfg.apiKey }))
-    )
+    const settingsBytes = Array.from(new TextEncoder().encode('{}'))
 
     const invoke = async (cmd: string, args?: unknown): Promise<unknown> => {
       const payload = (args ?? {}) as Record<string, unknown>
@@ -132,6 +130,12 @@ export async function setupSproutMocks(
       if (cmd === 'upload_video') return null
       if (cmd === 'get_username') return 'E2E User'
 
+      // Credentials live in the Keychain, behind the Rust side.
+      if (cmd === 'credentials_read') return { sproutVideo: cfg.apiKey }
+      if (cmd === 'credentials_update') {
+        return { sproutVideo: cfg.apiKey, ...(payload.changes as object) }
+      }
+
       // Settings live in api_keys.json, read through the fs plugin.
       if (cmd === 'plugin:fs|exists') {
         const path = String((payload.path as string) ?? '')
@@ -150,10 +154,10 @@ export async function setupSproutMocks(
         return !path.includes('sprout-folder-index')
       }
       if (cmd === 'plugin:fs|read_text_file') {
-        // The folder index lives in its own file; only api_keys.json is seeded.
+        // The folder index lives in its own file; settings are empty.
         const path = String((payload.path as string) ?? '')
         if (path.includes('sprout-folder-index')) throw 'not found'
-        return apiKeysBytes
+        return settingsBytes
       }
       if (cmd === 'plugin:fs|write_text_file') return null
       if (cmd === 'plugin:fs|read_dir') return []

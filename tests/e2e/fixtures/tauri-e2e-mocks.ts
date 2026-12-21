@@ -551,6 +551,12 @@ export class TauriE2EMock {
           }
 
           // Custom commands
+          // An empty Keychain. The real commands never answer null.
+          if (cmd === 'credentials_read') return {}
+          if (cmd === 'credentials_update') {
+            return (args as { changes: object }).changes
+          }
+
           if (cmd === 'get_username') {
             console.log('[E2E Mock] Mocking get_username')
             return 'test-user'

@@ -38,9 +38,9 @@ features. ESLint enforces the import shape.
 ## Security
 
 The app has no authentication: it is a single-user local tool with no login, account or
-password. The Sprout API key, Trello API key and Trello token sit unencrypted in
-`api_keys.json` in the app data directory. Bucket relies on the OS file permissions there, so
-any program running as the same user can read them. No AI provider key is stored: AI features
+password. The Sprout API key, Trello API key and Trello token are kept in the macOS
+Keychain (`src-tauri/src/credentials.rs`), never in a file. `api_keys.json` in the app data
+directory holds only non-secret settings, despite its name. No AI provider key is stored: AI features
 use an Ollama server address. See `docs/ARCHITECTURE.md#security-architecture` for the rest.
 
 ## Agent skills

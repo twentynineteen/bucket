@@ -9,7 +9,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import React from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -138,6 +138,21 @@ describe('SettingsPage - settings read failure (#166)', () => {
     for (const name of SAVING_SECTIONS) {
       expect(sectionProps[name]).toMatchObject({ settingsUnavailable: false })
     }
+    await waitFor(() => expect(screen.getByRole('group')).toBeEnabled())
+  })
+
+  it('disables the whole form, without a banner, until settings have loaded', async () => {
+    // A Keychain prompt can hold this open for as long as the user leaves it. A
+    // save in that window would write empty settings over the real ones.
+    vi.mocked(api.loadSettingsApiKeys).mockReturnValue(new Promise(() => {}))
+
+    renderPage()
+
+    await screen.findByTestId('section-backgrounds')
+    expect(screen.getByRole('group')).toBeDisabled()
+    expect(
+      screen.queryByText(/could not read your saved settings/i)
+    ).not.toBeInTheDocument()
   })
 
   it('F5.2 shows a Motion section with id motion and heading Motion', async () => {

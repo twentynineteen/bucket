@@ -990,11 +990,15 @@ Bucket is a **single-user local desktop tool** with no authentication, no user a
 
 ### Credential Storage
 
-The Trello API key, Trello token and Sprout Video API key are stored **unencrypted** in `api_keys.json` in the app data directory (`src/shared/utils/storage.ts`). Bucket sets no file permissions of its own, so protection is whatever the OS gives that directory: other user accounts are kept out, but any program running as the same user can read the file. There is no keychain integration and no encrypted keystore.
+The Trello API key, Trello token and Sprout Video API key are stored in the user's login Keychain, as one item (service `com.bucket-app.dev`, account `api-credentials`). `src-tauri/src/credentials.rs` owns it and the webview reaches it through `credentials_read` and `credentials_update`. macOS encrypts the item and, by default, asks the user before letting a program other than Bucket read it. It recognises Bucket by its code signature, so a signed update should keep access, while an unsigned development build shares the item and has to ask.
+
+`api_keys.json` in the app data directory holds the remaining settings, none of them secret (`src/shared/utils/storage.ts`). Versions up to 0.21.0 kept the credentials there unencrypted. The first load after an upgrade copies them to the Keychain, reads them back, and only then removes them from the file. Credentials found in the file replace those in the Keychain, because only an older version, run more recently, could have put them there. If the Keychain refuses, the file is left as it was and the next load tries again. Older copies in backups are not touched.
+
+If the Keychain refuses a save, the save fails. Credentials are never written to the file instead.
 
 Bucket has nowhere to enter an AI provider key, so none is stored. The settings file holds only the address of the user's Ollama server.
 
-While the app runs, credentials are held in memory in the webview. React Query cache _keys_ use a short non-cryptographic fingerprint in place of the credential (#158, `src/shared/lib/fingerprint.ts`).
+The Keychain protects credentials at rest only. While the app runs they are held in memory in the webview. React Query cache _keys_ use a short non-cryptographic fingerprint in place of the credential (#158, `src/shared/lib/fingerprint.ts`).
 
 ### Data Security
 

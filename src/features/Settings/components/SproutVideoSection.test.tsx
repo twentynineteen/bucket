@@ -53,14 +53,21 @@ const INDEX = {
   ]
 }
 
-function renderSection(apiKeys: ApiKeys, savedIndex: unknown) {
+function renderSection(
+  apiKeys: ApiKeys,
+  savedIndex: unknown,
+  settingsUnavailable = false
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } }
   })
   client.setQueryData(INDEX_KEY, savedIndex)
   return render(
     <QueryClientProvider client={client}>
-      <SproutVideoSection apiKeys={{ sproutVideo: API_KEY, ...apiKeys }} />
+      <SproutVideoSection
+        apiKeys={{ sproutVideo: API_KEY, ...apiKeys }}
+        settingsUnavailable={settingsUnavailable}
+      />
     </QueryClientProvider>
   )
 }
@@ -120,5 +127,13 @@ describe('the default upload folder the panel displays', () => {
     expect(destination()).toContain('Root (no folder)')
     const commands = invoke.mock.calls.map(([command]) => command)
     expect(commands).not.toContain('get_folders')
+  })
+})
+
+describe('when settings could not be read', () => {
+  it('blocks the folder picker, whose save would overwrite the other settings', () => {
+    renderSection({}, INDEX, true)
+
+    expect(screen.getByRole('button', { name: /^Folder:/ })).toBeDisabled()
   })
 })

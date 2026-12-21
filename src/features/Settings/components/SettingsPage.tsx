@@ -49,7 +49,11 @@ const SettingsPageContent: React.FC = () => {
     { label: SECTION_LABELS[hash] ?? SECTION_LABELS['#ai-models'] }
   ])
 
-  const { data: apiKeys = {}, isError: settingsUnavailable } = useQuery({
+  const {
+    data: apiKeys = {},
+    isError: settingsUnavailable,
+    isPending: settingsPending
+  } = useQuery({
     ...createQueryOptions(
       queryKeys.settings.apiKeys(),
       async () => {
@@ -78,7 +82,15 @@ const SettingsPageContent: React.FC = () => {
           description="Configure application settings, API integrations, and preferences"
         />
 
-        <div className="max-w-full space-y-8 px-6 py-4">
+        {/*
+          Loading can wait on a macOS Keychain prompt. Until it finishes `apiKeys`
+          is empty, and any save would write that over the user's settings, so the
+          whole form is disabled rather than each control.
+        */}
+        <fieldset
+          disabled={settingsPending}
+          className="max-w-full min-w-0 space-y-8 px-6 py-4"
+        >
           {/*
             loadApiKeys rethrows on an unreadable or unparseable file rather than
             resolving {} (issue #166 B8.1), so a read failure is now visible
@@ -117,7 +129,7 @@ const SettingsPageContent: React.FC = () => {
           >
             <MotionSection />
           </React.Suspense>
-        </div>
+        </fieldset>
       </div>
     </div>
   )

@@ -72,6 +72,8 @@ tauri-plugin-updater = "2.9.0"
 # Kept macOS-conditional so we never link libc symbols on Windows/Linux builds.
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
+# Keychain access for stored credentials (src/credentials.rs).
+security-framework = "3.7"
 
 [profile.dev.package.objc2]
 debug-assertions = false

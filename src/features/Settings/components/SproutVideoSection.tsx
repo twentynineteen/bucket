@@ -134,7 +134,7 @@ const SproutVideoSection: React.FC<SproutVideoSectionProps> = ({
           apiKey={apiKeys.sproutVideo || null}
           value={resolvedDefault.folder}
           onChange={handleDefaultFolderChange}
-          disabled={saveMutation.isPending}
+          disabled={settingsUnavailable || saveMutation.isPending}
         />
         {/*
           A saved default the index cannot vouch for says so here, beside the

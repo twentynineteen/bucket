@@ -30,7 +30,8 @@ This document provides complete reference documentation for all Tauri commands e
 16. [Premiere Pro Plugin Management](#premiere-pro-plugin-management)
 17. [Video Quality Control (Kavanagh)](#video-quality-control-kavanagh)
 18. [Breadcrumbs](#breadcrumbs)
-19. [Motion Rendering](#motion-rendering)
+19. [Credentials](#credentials)
+20. [Motion Rendering](#motion-rendering)
 
 ---
 
@@ -2089,6 +2090,40 @@ pub async fn breadcrumbs_preview(
 
 ```typescript
 await invoke<PreviewOutcome[]>('breadcrumbs_preview', { projectPaths, change })
+```
+
+---
+
+## Credentials
+
+The Sprout and Trello credentials, held as one item in the macOS Keychain. Only `src/shared/utils/credentials.ts` calls these; features use `loadApiKeys` and `saveApiKeys`. The rules live in `src-tauri/src/credentials.rs`. Errors are strings and never include a stored value.
+
+```typescript
+interface Credentials {
+  sproutVideo?: string
+  trello?: string
+  trelloToken?: string
+}
+```
+
+### `credentials_read`
+
+Returns every stored credential, or an empty object if there are none. May wait while macOS asks for Keychain access.
+
+**Signature:**
+
+```typescript
+invoke('credentials_read'): Promise<Credentials>
+```
+
+### `credentials_update`
+
+Changes stored credentials, reads them back and returns what is now stored. An absent field keeps the stored value; an empty string removes it.
+
+**Signature:**
+
+```typescript
+invoke('credentials_update', { changes: Credentials }): Promise<Credentials>
 ```
 
 ---

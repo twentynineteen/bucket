@@ -6,10 +6,13 @@
  */
 
 import { appStore } from '@shared/store'
-import { ApiKeys, loadApiKeys, saveApiKeys } from '@shared/utils/storage'
+import { invoke } from '@tauri-apps/api/core'
 import * as tauriPath from '@tauri-apps/api/path'
 import * as tauriFs from '@tauri-apps/plugin-fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiKeys, loadApiKeys, saveApiKeys } from './storage'
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 
 // Mock Tauri APIs
 vi.mock('@tauri-apps/api/path', () => ({
@@ -46,6 +49,22 @@ vi.mock('@shared/store/useAppStore', () => ({
   }
 }))
 
+/** Stands in for the Rust side: absent keeps a credential, empty removes it. */
+let keychain: Record<string, string>
+
+function fakeKeychain(cmd: string, args?: unknown): Promise<unknown> {
+  if (cmd === 'credentials_read') return Promise.resolve({ ...keychain })
+  if (cmd === 'credentials_update') {
+    const { changes } = args as { changes: Record<string, string | undefined> }
+    for (const [name, value] of Object.entries(changes)) {
+      if (value === '') delete keychain[name]
+      else if (value !== undefined) keychain[name] = value
+    }
+    return Promise.resolve({ ...keychain })
+  }
+  return Promise.reject(new Error(`unexpected command ${cmd}`))
+}
+
 describe('storage utility', () => {
   // No trailing separator: the real appDataDir never returns one, and the
   // trailing slash here is what hid #167 from this suite.
@@ -55,6 +74,9 @@ describe('storage utility', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(tauriPath.appDataDir).mockResolvedValue(mockAppDataDir)
+    vi.mocked(tauriFs.writeTextFile).mockResolvedValue(undefined)
+    keychain = {}
+    vi.mocked(invoke).mockImplementation(fakeKeychain)
   })
 
   describe('ApiKeys interface', () => {
@@ -107,7 +129,7 @@ describe('storage utility', () => {
         setDefaultBackgroundFolder: vi.fn(),
         setRebrandBackgroundFolder: vi.fn(),
         setOllamaUrl: vi.fn()
-      } as any)
+      } as unknown as ReturnType<typeof appStore.getState>)
 
       const apiKeys: ApiKeys = {
         trelloBoardId: 'custom-board-id-123'
@@ -138,7 +160,7 @@ describe('storage utility', () => {
       await expect(saveApiKeys(apiKeys)).resolves.not.toThrow()
     })
 
-    it('should save all API keys including trelloBoardId', async () => {
+    it('saves settings to the file and credentials to the Keychain', async () => {
       const apiKeys: ApiKeys = {
         sproutVideo: 'sprout-key',
         trello: 'trello-key',
@@ -150,8 +172,20 @@ describe('storage utility', () => {
 
       await saveApiKeys(apiKeys)
 
-      const expectedJson = JSON.stringify(apiKeys, null, 2)
-      expect(tauriFs.writeTextFile).toHaveBeenCalledWith(mockFilePath, expectedJson)
+      const settings = {
+        trelloBoardId: 'board-id-123',
+        defaultBackgroundFolder: '/backgrounds',
+        ollamaUrl: 'http://localhost:11434'
+      }
+      expect(tauriFs.writeTextFile).toHaveBeenCalledWith(
+        mockFilePath,
+        JSON.stringify(settings, null, 2)
+      )
+      expect(keychain).toEqual({
+        sproutVideo: 'sprout-key',
+        trello: 'trello-key',
+        trelloToken: 'trello-token'
+      })
     })
   })
 
@@ -181,7 +215,7 @@ describe('storage utility', () => {
         setDefaultBackgroundFolder: vi.fn(),
         setRebrandBackgroundFolder: vi.fn(),
         setOllamaUrl: vi.fn()
-      } as any)
+      } as unknown as ReturnType<typeof appStore.getState>)
 
       const savedData: ApiKeys = {
         trelloBoardId: 'loaded-board-id-456'
@@ -284,11 +318,94 @@ describe('storage utility', () => {
       await saveApiKeys(updatedData)
 
       const savedJson = vi.mocked(tauriFs.writeTextFile).mock.calls[0][1] as string
-      const parsed = JSON.parse(savedJson)
+      vi.mocked(tauriFs.exists).mockResolvedValue(true)
+      vi.mocked(tauriFs.readTextFile).mockResolvedValue(savedJson)
 
-      expect(parsed).toEqual(updatedData)
-      expect(parsed.sproutVideo).toBe('sprout-key')
-      expect(parsed.trelloBoardId).toBe('new-board-id')
+      expect(await loadApiKeys()).toEqual(updatedData)
+    })
+  })
+
+  describe('credentials in the Keychain', () => {
+    /** The file as an earlier version left it, updated by later writes. */
+    let file: string
+
+    const legacy = {
+      sproutVideo: 'sprout-key',
+      trello: 'trello-key',
+      trelloToken: 'trello-token',
+      ollamaUrl: 'http://localhost:11434'
+    }
+
+    beforeEach(() => {
+      file = JSON.stringify(legacy)
+      vi.mocked(tauriFs.exists).mockResolvedValue(true)
+      vi.mocked(tauriFs.readTextFile).mockImplementation(async () => file)
+      vi.mocked(tauriFs.writeTextFile).mockImplementation(async (_path, contents) => {
+        file = contents as string
+      })
+    })
+
+    it('moves credentials out of an existing file on the first load', async () => {
+      expect(await loadApiKeys()).toEqual(legacy)
+
+      expect(JSON.parse(file)).toEqual({ ollamaUrl: 'http://localhost:11434' })
+      expect(await loadApiKeys()).toEqual(legacy)
+    })
+
+    it('leaves the file alone when the Keychain refuses, and still loads', async () => {
+      vi.mocked(invoke).mockRejectedValue('User canceled the operation.')
+
+      expect(await loadApiKeys()).toEqual(legacy)
+
+      expect(tauriFs.writeTextFile).not.toHaveBeenCalled()
+      expect(JSON.parse(file)).toEqual(legacy)
+    })
+
+    it('tries the move again on the next load after a failure', async () => {
+      vi.mocked(invoke).mockRejectedValueOnce('User canceled the operation.')
+      await loadApiKeys()
+      await loadApiKeys()
+
+      expect(keychain.trelloToken).toBe('trello-token')
+      expect(file).not.toContain('trello-token')
+    })
+
+    it('still loads when the file cannot be rewritten after the move', async () => {
+      vi.mocked(tauriFs.writeTextFile).mockRejectedValue(new Error('EACCES'))
+
+      expect(await loadApiKeys()).toEqual(legacy)
+    })
+
+    it('rejects when nothing is left in the file and the Keychain cannot be read', async () => {
+      // Resolving here would show every credential as never entered.
+      file = '{}'
+      vi.mocked(invoke).mockRejectedValue('Could not read the macOS Keychain')
+
+      await expect(loadApiKeys()).rejects.toMatch(/could not read/i)
+    })
+
+    it('never falls back to the file when the Keychain refuses a save', async () => {
+      vi.mocked(invoke).mockRejectedValue('Could not write to the macOS Keychain')
+
+      await expect(saveApiKeys({ trello: 'new-key' })).rejects.toMatch(/could not write/i)
+
+      expect(tauriFs.writeTextFile).not.toHaveBeenCalled()
+    })
+
+    it('keeps stored credentials when a save does not mention them', async () => {
+      keychain = { sproutVideo: 'sprout-key' }
+
+      await saveApiKeys({ ollamaUrl: 'http://localhost:1' })
+
+      expect(keychain).toEqual({ sproutVideo: 'sprout-key' })
+    })
+
+    it('does not let a migrating load undo a save made while it runs', async () => {
+      const load = loadApiKeys()
+      const save = saveApiKeys({ ...legacy, trello: 'new-key' })
+      await Promise.all([load, save])
+
+      expect((await loadApiKeys()).trello).toBe('new-key')
     })
   })
 

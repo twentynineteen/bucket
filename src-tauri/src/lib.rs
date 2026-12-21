@@ -4,6 +4,9 @@ pub mod media;
 // #303: the one owner of breadcrumbs.json
 pub mod breadcrumbs;
 
+// Third-party credentials, in the macOS Keychain
+pub mod credentials;
+
 // One pooled HTTP client for every Sprout Video request
 pub mod http_client;
 

@@ -68,6 +68,9 @@ fn main() {
             breadcrumbs_read,
             breadcrumbs_apply,
             breadcrumbs_preview,
+            // Third-party credentials, in the macOS Keychain
+            credentials_read,
+            credentials_update,
             baker_start_scan,
             baker_get_scan_status,
             baker_cancel_scan,
