@@ -18,6 +18,7 @@ Bucket is a single desktop app that ties together the repetitive steps of a vide
 - **Trello** -- Link projects to Trello cards, sync breadcrumbs metadata, and self-assign to cards.
 - **Premiere** -- Install and update Premiere Pro CEP extension plugins (BreadcrumbsPremiere, Boring) with one click.
 - **AI Tools** -- AI-powered script formatting for autocue/teleprompter use, powered by local Ollama models via the Vercel AI SDK.
+- **Motion** -- Fill in reusable motion graphics templates and export them for After Effects or DaVinci Resolve, or as video.
 - **Kavanagh** -- Automated QC checks on rendered videos: watermark presence detection and closing sting validation, powered by ffmpeg.
 - **Settings** -- Per-domain configuration tabs covering Trello boards, Ollama connection, and app preferences. Thirteen themes available (System, Light, Dark, Dracula, Tokyo Night, Catppuccin variants, Solarized Light, GitHub Light, Nord Light, One Light).
 
@@ -175,7 +176,7 @@ Six GitHub Actions workflows cover tests, releases and dependency bumps:
 
 | Layer          | Technology                              |
 | -------------- | --------------------------------------- |
-| Frontend       | React 19.2 + TypeScript 5.9 + Vite 7.3  |
+| Frontend       | React 19 + TypeScript 6 + Vite 8        |
 | Backend        | Tauri 2 (Rust 2021 edition)             |
 | UI             | TailwindCSS 4 + Radix UI + Lucide icons |
 | State          | Zustand + TanStack React Query          |
@@ -190,9 +191,11 @@ Six GitHub Actions workflows cover tests, releases and dependency bumps:
 src/
   features/
     AITools/        Script formatting + embeddings
-    Baker/          Drive scanning, breadcrumbs management
+    Baker/          Drive scanning, batch breadcrumbs updates
+    Breadcrumbs/    Reads and writes each project's breadcrumbs.json
     BuildProject/   File ingest, camera assignment, project creation
     Kavanagh/       Render QC (watermark + closing sting)
+    Motion/         Reusable motion graphics templates
     Premiere/       Premiere Pro plugin management
     Settings/       App configuration
     Trello/         Trello card management, video links
@@ -224,7 +227,7 @@ Start here:
 - **[docs/ONBOARDING.md](./docs/ONBOARDING.md)** -- Developer onboarding, from clone to first PR
 - **[docs/USER_GUIDE.md](./docs/USER_GUIDE.md)** -- Using the app: breadcrumbs, workflows, settings, troubleshooting
 - **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)** -- System design, data flow, and component interactions
-- **[docs/API_COMMANDS.md](./docs/API_COMMANDS.md)** -- Reference for all 58 Tauri commands
+- **[docs/API_COMMANDS.md](./docs/API_COMMANDS.md)** -- Reference for every Tauri command
 
 Reference:
 
