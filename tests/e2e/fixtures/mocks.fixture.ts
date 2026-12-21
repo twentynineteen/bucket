@@ -301,6 +301,11 @@ export async function setupTauriMocks(
       const payload = (args ?? {}) as Record<string, unknown>
 
       switch (cmd) {
+        // An empty Keychain. The real commands never answer null.
+        case 'credentials_read':
+          return {}
+        case 'credentials_update':
+          return payload.changes
         case 'get_username':
           return 'Test User'
 

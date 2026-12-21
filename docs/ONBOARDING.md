@@ -17,7 +17,7 @@ Welcome to Bucket! This guide will help you get started contributing to the code
 
 Before starting, ensure you have:
 
-- **macOS, Windows, or Linux** (primary development on macOS)
+- **macOS** (the only platform Bucket is released for; others are untested)
 - **Bun** (required -- the project's standard package manager)
 - **Rust** 1.77.2+ ([install via rustup](https://rustup.rs))
 - **Git** for version control
@@ -487,8 +487,8 @@ cargo add crate-name
 **Backend debugging:**
 
 ```bash
-# Enable detailed Rust logs
-RUST_LOG=debug bun run dev:tauri
+# Rust logs print to this terminal at every level (RUST_LOG has no effect)
+bun run dev:tauri
 ```
 
 **Common issues:**

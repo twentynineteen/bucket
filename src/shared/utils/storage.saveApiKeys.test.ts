@@ -18,6 +18,11 @@ const { writeTextFileMock, readTextFileMock, existsMock, appDataDirMock, joinMoc
     joinMock: vi.fn()
   }))
 
+// Credentials come back as they were sent, as the real command does.
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: vi.fn(async (_cmd: string, args?: { changes?: object }) => args?.changes ?? {})
+}))
+
 vi.mock('@tauri-apps/plugin-fs', () => ({
   writeTextFile: writeTextFileMock,
   readTextFile: readTextFileMock,

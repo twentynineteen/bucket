@@ -156,9 +156,11 @@ directory and is managed through the Settings page.
 Enter these under Settings, then use **Test Connection** to confirm each one
 before saving.
 
-Credentials are stored unencrypted in `api_keys.json` in the app data directory,
-protected only by your account's file permissions. Bucket is a single-user local
-tool with no login.
+Your Sprout Video key, Trello key and Trello token are stored in the macOS
+Keychain. If you used version 0.21.0 or earlier, Bucket moves them there the
+first time it opens. If macOS asks whether Bucket may use the Keychain, choose
+**Always Allow**. If you refuse, Bucket cannot load or save its settings once
+the move is done. Bucket is a single-user local tool with no login.
 
 ## Troubleshooting
 
@@ -236,14 +238,14 @@ picked up, try scanning the parent directory instead.
 ### Inspecting app state
 
 ```bash
-# Open the app data directory (settings, api_keys.json)
+# Open the app data directory (settings only; credentials are in the Keychain)
 open ~/Library/Application\ Support/com.bucket-app.dev
 
 # Count the script examples in the embeddings database
 sqlite3 src-tauri/resources/embeddings/examples.db "SELECT COUNT(*) FROM examples;"
 
-# Scope Rust logs to one module
-RUST_LOG=app_lib::commands=debug bun run dev:tauri
+# Show only the log lines that mention one module
+bun run dev:tauri 2>&1 | grep commands
 ```
 
 ## Getting help

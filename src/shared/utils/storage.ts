@@ -1,6 +1,13 @@
 import { appStore } from '@shared/store'
 import { exists, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs'
 import { removeMisplacedResidue, resolveAppDataFile } from './appDataPath'
+import {
+  hasCredentials,
+  readCredentials,
+  splitCredentials,
+  updateCredentials,
+  type Credentials
+} from './credentials'
 import { logger } from './logger'
 
 const setSproutVideoApiKey = (state: string) =>
@@ -10,7 +17,8 @@ const setTrelloApiToken = (state: string) => appStore.getState().setTrelloApiTok
 const setTrelloBoardId = (state: string) => appStore.getState().setTrelloBoardId(state)
 const setOllamaUrl = (state: string) => appStore.getState().setOllamaUrl(state)
 
-// Define an interface for multiple API keys.
+// Settings and credentials together, as the app sees them. On disk they part:
+// see saveApiKeys.
 export interface ApiKeys {
   sproutVideo?: string
   trello?: string
@@ -40,7 +48,8 @@ export interface ApiKeys {
   kavanaghMatchThreshold?: number
 }
 
-const API_KEYS_FILE = 'api_keys.json' // New file for storing API keys as JSON
+/** Settings only. The name predates credentials moving to the Keychain. */
+const API_KEYS_FILE = 'api_keys.json'
 
 /** Superseded by api_keys.json and read by nothing; swept up on the way past
  *  (issue #167). */
@@ -64,57 +73,108 @@ const getFilePath = async () => {
   return path
 }
 
-// Save API keys to a local file as JSON.
-export const saveApiKeys = async (apiKeys: ApiKeys): Promise<void> => {
-  try {
-    // The store declares these three as `string` and starts them at ''. An
-    // ApiKeys with the key absent used to put `undefined` in a slot the store's
-    // own type promises is a string (#210).
-    setSproutVideoApiKey(apiKeys.sproutVideo ?? '')
-    setTrelloApiKey(apiKeys.trello ?? '')
-    setTrelloApiToken(apiKeys.trelloToken ?? '')
-    if (apiKeys.trelloBoardId !== undefined) setTrelloBoardId(apiKeys.trelloBoardId)
-    setDefaultBackgroundFolder(apiKeys.defaultBackgroundFolder)
-    setRebrandBackgroundFolder(apiKeys.rebrandBackgroundFolder)
-    if (apiKeys.ollamaUrl) setOllamaUrl(apiKeys.ollamaUrl)
+const writeSettings = (path: string, settings: object) =>
+  writeTextFile(path, JSON.stringify(settings, null, 2))
 
-    const filePath = await getFilePath()
-    const data = JSON.stringify(apiKeys, null, 2) // Pretty-print JSON for readability.
-    await writeTextFile(filePath, data)
+// The store declares these three as `string` and starts them at ''. An ApiKeys
+// with the key absent used to put `undefined` in a slot the store's own type
+// promises is a string (#210).
+const hydrateCredentials = (credentials: Credentials) => {
+  setSproutVideoApiKey(credentials.sproutVideo ?? '')
+  setTrelloApiKey(credentials.trello ?? '')
+  setTrelloApiToken(credentials.trelloToken ?? '')
+}
+
+const hydrateSettings = (settings: ApiKeys) => {
+  if (settings.trelloBoardId !== undefined) setTrelloBoardId(settings.trelloBoardId)
+  setDefaultBackgroundFolder(settings.defaultBackgroundFolder)
+  setRebrandBackgroundFolder(settings.rebrandBackgroundFolder)
+  if (settings.ollamaUrl) setOllamaUrl(settings.ollamaUrl)
+}
+
+/**
+ * Runs loads and saves one at a time. A load can write, when it migrates
+ * credentials, so one overlapping a save could put the old values back.
+ */
+let lastOperation: Promise<unknown> = Promise.resolve()
+const inTurn = <T>(operation: () => Promise<T>): Promise<T> => {
+  const result = lastOperation.then(operation, operation)
+  lastOperation = result
+  return result
+}
+
+/**
+ * Saves credentials to the Keychain and settings to api_keys.json.
+ *
+ * Credentials go first: if the Keychain refuses, nothing is written, and they
+ * are never put in the file instead. A credential missing from `apiKeys` is left
+ * as it was; an empty string removes it.
+ */
+export const saveApiKeys = (apiKeys: ApiKeys): Promise<void> =>
+  inTurn(async () => {
+    try {
+      const { credentials, settings } = splitCredentials(apiKeys)
+      hydrateSettings(settings)
+
+      const filePath = await getFilePath()
+      hydrateCredentials(await updateCredentials(credentials))
+      await writeSettings(filePath, settings)
+    } catch (error) {
+      logger.error('Error saving API keys:', error)
+      // Rethrow: swallowing this told callers the write succeeded, so the user
+      // saw a saved setting that was gone at next launch (issue #155 P5-b).
+      throw error
+    }
+  })
+
+/**
+ * Moves credentials an earlier version left in api_keys.json into the Keychain.
+ *
+ * The file is stripped only after Rust has read the new values back. If either
+ * step fails the file keeps its copy, the app carries on with it, and the next
+ * load tries again.
+ */
+async function migrateCredentials(
+  filePath: string,
+  fromFile: Credentials,
+  settings: object
+): Promise<Credentials> {
+  try {
+    const stored = await updateCredentials(fromFile)
+    await writeSettings(filePath, settings)
+    return stored
   } catch (error) {
-    logger.error('Error saving API keys:', error)
-    // Rethrow: swallowing this told callers the write succeeded, so the user
-    // saw a saved setting that was gone at next launch (issue #155 P5-b).
-    throw error
+    logger.error('Could not move credentials to the Keychain:', error)
+    return fromFile
   }
 }
 
-// Load API keys from the local file.
-export const loadApiKeys = async (): Promise<ApiKeys> => {
-  try {
-    const filePath = await getFilePath()
-    if (!(await exists(filePath))) return {} // Return empty object if file doesn't exist.
+/** Loads settings from api_keys.json and credentials from the Keychain. */
+export const loadApiKeys = (): Promise<ApiKeys> =>
+  inTurn(async () => {
+    try {
+      const filePath = await getFilePath()
+      const saved: ApiKeys = (await exists(filePath))
+        ? JSON.parse(await readTextFile(filePath))
+        : {}
 
-    const data = await readTextFile(filePath)
-    const result = JSON.parse(data)
+      const { credentials: fromFile, settings } = splitCredentials(saved)
+      const credentials = hasCredentials(fromFile)
+        ? await migrateCredentials(filePath, fromFile, settings)
+        : await readCredentials()
 
-    setSproutVideoApiKey(result.sproutVideo ?? '')
-    setTrelloApiKey(result.trello ?? '')
-    setTrelloApiToken(result.trelloToken ?? '')
-    if (result.trelloBoardId !== undefined) setTrelloBoardId(result.trelloBoardId)
-    setDefaultBackgroundFolder(result.defaultBackgroundFolder)
-    setRebrandBackgroundFolder(result.rebrandBackgroundFolder)
-    if (result.ollamaUrl) setOllamaUrl(result.ollamaUrl)
+      hydrateCredentials(credentials)
+      hydrateSettings(settings)
 
-    return result
-  } catch (error) {
-    logger.error('Error loading API keys:', error)
-    // Rethrow, mirroring saveApiKeys above. Returning {} turned a failure into a
-    // success: every settings section rendered as never-configured and the
-    // Posterframe page claimed no background folder was set, while the file on
-    // disk was merely unreadable rather than lost (issue #166 B8.1). A genuinely
-    // absent file still returns {} at the exists() check above, because a first
-    // run is not a failure.
-    throw error
-  }
-}
+      return { ...settings, ...credentials }
+    } catch (error) {
+      logger.error('Error loading API keys:', error)
+      // Rethrow, mirroring saveApiKeys above. Returning {} turned a failure into a
+      // success: every settings section rendered as never-configured and the
+      // Posterframe page claimed no background folder was set, while the file on
+      // disk was merely unreadable rather than lost (issue #166 B8.1). A genuinely
+      // absent file still counts as empty settings, because a first run is not a
+      // failure.
+      throw error
+    }
+  })

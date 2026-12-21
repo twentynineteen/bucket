@@ -148,6 +148,7 @@ const TrelloSection: React.FC<TrelloSectionProps> = ({
         }}
         label="Trello Board"
         placeholder="Select a board"
+        disabled={settingsUnavailable}
       />
     </section>
   )

@@ -99,7 +99,7 @@ export async function installBackgroundMocks(
     /** No trailing separator, matching the real appDataDir (issue #167). */
     const APP_DATA_DIR = '/tmp/bucket-e2e'
 
-    const settings: Record<string, string> = { sproutVideo: 'e2e-sprout-key' }
+    const settings: Record<string, string> = {}
     if (cfg.configured) settings.defaultBackgroundFolder = cfg.folder
 
     // plugin:fs|read_text_file returns BYTES, which the plugin then decodes.
@@ -116,6 +116,11 @@ export async function installBackgroundMocks(
     const invoke = async (cmd: string, args?: unknown): Promise<unknown> => {
       const payload = (args ?? {}) as Record<string, unknown>
       const path = String((payload.path as string) ?? '')
+
+      if (cmd === 'credentials_read') return { sproutVideo: 'e2e-sprout-key' }
+      if (cmd === 'credentials_update') {
+        return { sproutVideo: 'e2e-sprout-key', ...(payload.changes as object) }
+      }
 
       if (cmd === 'plugin:fs|exists') {
         if (path.includes('sprout-folder-index')) return false

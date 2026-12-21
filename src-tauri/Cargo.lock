@@ -15,6 +15,7 @@ dependencies = [
  "regex",
  "reqwest",
  "rusqlite",
+ "security-framework",
  "serde",
  "serde_json",
  "simple_logger",

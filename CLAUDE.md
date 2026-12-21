@@ -38,9 +38,10 @@ features. ESLint enforces the import shape.
 ## Security
 
 The app has no authentication: it is a single-user local tool with no login, account or
-password. Third-party credentials (Sprout, Trello, AI providers) sit unencrypted in
-`api_keys.json` in the app data directory, protected only by OS file permissions. No hashing,
-token signing or encrypted keystore exists; anything that needs one has to add it.
+password. The Sprout API key, Trello API key and Trello token are kept in the macOS
+Keychain (`src-tauri/src/credentials.rs`), never in a file. `api_keys.json` in the app data
+directory holds only non-secret settings, despite its name. No AI provider key is stored: AI features
+use an Ollama server address. See `docs/ARCHITECTURE.md#security-architecture` for the rest.
 
 ## Agent skills
 
