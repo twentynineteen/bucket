@@ -367,7 +367,8 @@ export const queryKeys = {
 ```
 
 Credentials (Trello API keys, Sprout tokens) are fingerprinted in query keys using
-a non-reversible 8-character hash, never embedded verbatim - see issue #158.
+a short non-cryptographic hash, never embedded verbatim - see issue #158. The hash
+keeps credentials out of cache keys and devtools; it is not a security control.
 
 ## Performance Optimization
 

@@ -6,7 +6,7 @@ This document provides complete reference documentation for all Tauri commands e
 
 **Target audience:** Frontend developers building features that interact with the Rust backend.
 
-**Last updated:** August 2026 (v0.17.0)
+**Last updated:** December 2026 (v0.21.0)
 
 ---
 
@@ -29,6 +29,8 @@ This document provides complete reference documentation for all Tauri commands e
 15. [Adobe Premiere Integration](#adobe-premiere-integration)
 16. [Premiere Pro Plugin Management](#premiere-pro-plugin-management)
 17. [Video Quality Control (Kavanagh)](#video-quality-control-kavanagh)
+18. [Breadcrumbs](#breadcrumbs)
+19. [Motion Rendering](#motion-rendering)
 
 ---
 
@@ -1056,6 +1058,38 @@ const operationId = await invoke<string>('upload_video', {
 })
 ```
 
+### `replace_video`
+
+**Purpose:** Replace the source file of an existing Sprout video. Sprout keeps the video ID, so published embeds and share links keep working. It runs the same transfer as `upload_video`, so the same events, stall detection and `cancel_upload` apply.
+
+**Rust signature:**
+
+```rust
+pub async fn replace_video(
+    app_handle: AppHandle,
+    registry: State<'_, OperationRegistry>,
+    file_path: String,
+    api_key: String,
+    video_id: String,
+) -> Result<String, String>
+```
+
+**Parameters:**
+
+| Parameter   | Type     | Description                       |
+| ----------- | -------- | --------------------------------- |
+| `file_path` | `String` | Full path to the new video file   |
+| `api_key`   | `String` | Sprout Video API key              |
+| `video_id`  | `String` | ID of the Sprout video to replace |
+
+**Returns:** `Result<String, String>` -- Operation ID (the transfer runs in the background)
+
+**Frontend usage** (`Upload/api.ts`):
+
+```typescript
+await invoke<string>('replace_video', { filePath, apiKey, videoId })
+```
+
 ### `cancel_upload`
 
 **Purpose:** Signal cancellation for a running Sprout upload. Returns `false` when the operation is not found, which is the normal outcome when the upload had already finished.
@@ -1976,9 +2010,211 @@ const paths = await invoke<string[]>('kavanagh_save_evidence', {
 
 ---
 
+## Breadcrumbs
+
+One Rust module, `src-tauri/src/breadcrumbs/`, owns `breadcrumbs.json` (#303). These commands are thin wrappers around it. The TypeScript types are generated from the Rust ones into `src/features/Breadcrumbs/internal/bindings.generated.ts`.
+
+### `breadcrumbs_read`
+
+**Purpose:** Read one project's breadcrumbs file, repairing known older shapes in memory. Nothing is written.
+
+**Rust signature:**
+
+```rust
+pub async fn breadcrumbs_read(project_path: String) -> Result<Read, String>
+```
+
+**Parameters:**
+
+| Parameter      | Type     | Description                |
+| -------------- | -------- | -------------------------- |
+| `project_path` | `String` | Path to the project folder |
+
+**Returns:** `Result<Read, String>` -- `Read` is tagged by `kind`: `missing`, `found` (with `file` and `fixes`), `unreadable`, `projectNotFound` or `inaccessible`. A file that cannot be read is a `kind`, not an error.
+
+**Frontend usage** (`Breadcrumbs/api.ts`):
+
+```typescript
+const result = await invoke<Read>('breadcrumbs_read', { projectPath })
+```
+
+### `breadcrumbs_apply`
+
+**Purpose:** Apply one named change to each project, in order. One project failing does not stop the others.
+
+**Rust signature:**
+
+```rust
+pub async fn breadcrumbs_apply(
+    project_paths: Vec<String>,
+    change: Change,
+) -> Result<Vec<ApplyOutcome>, String>
+```
+
+**Parameters:**
+
+| Parameter       | Type          | Description                                    |
+| --------------- | ------------- | ---------------------------------------------- |
+| `project_paths` | `Vec<String>` | Paths to the project folders                   |
+| `change`        | `Change`      | The edit to make, tagged by `kind` (see below) |
+
+**`Change` kinds:** `create`, `rescan`, `refreshSizes`, `addVideoLink`, `updateVideoLink`, `removeVideoLink`, `reorderVideoLinks`, `addTrelloCard`, `updateTrelloCard`, `removeTrelloCard`.
+
+**Returns:** `Result<Vec<ApplyOutcome>, String>` -- One outcome per project, tagged by `status`: `applied` (with `project` and `file`) or `failed` (with `project`, `error` and a user-facing `message`)
+
+**Frontend usage** (`Breadcrumbs/api.ts`):
+
+```typescript
+await invoke<ApplyOutcome[]>('breadcrumbs_apply', { projectPaths, change })
+```
+
+### `breadcrumbs_preview`
+
+**Purpose:** Work out what `breadcrumbs_apply` would write, without writing it.
+
+**Rust signature:**
+
+```rust
+pub async fn breadcrumbs_preview(
+    project_paths: Vec<String>,
+    change: Change,
+) -> Result<Vec<PreviewOutcome>, String>
+```
+
+**Parameters:** The same as `breadcrumbs_apply`.
+
+**Returns:** `Result<Vec<PreviewOutcome>, String>` -- One outcome per project, tagged by `status`: `previewed` (with `project` and a `preview` holding `before` and `after`) or `failed`
+
+**Frontend usage** (`Breadcrumbs/api.ts`):
+
+```typescript
+await invoke<PreviewOutcome[]>('breadcrumbs_preview', { projectPaths, change })
+```
+
+---
+
+## Motion Rendering
+
+Four commands drive one ffmpeg process that encodes PNG frames into a ProRes 4444 `.mov` with alpha. Only one render runs at a time. Every command fails with a `MotionError` of `{ kind, message }`, where `kind` is `ffmpegMissing`, `spawnFailed`, `encodeFailed`, `unknownRender`, `busy` or `cancelled`.
+
+### `motion_render_start`
+
+**Purpose:** Start ffmpeg for a new render.
+
+**Rust signature:**
+
+```rust
+pub async fn motion_render_start(
+    app: AppHandle,
+    state: State<'_, MotionRenderState>,
+    request: MotionRenderRequest,
+) -> Result<String, MotionError>
+```
+
+**MotionRenderRequest structure:**
+
+```typescript
+interface MotionRenderRequest {
+  outputPath: string
+  width: number
+  height: number
+  fps: number
+  totalFrames: number
+  ffmpegDirectory?: string
+}
+```
+
+**Returns:** `Result<String, MotionError>` -- Render ID for the other three commands
+
+**Frontend usage** (`Motion/api.ts`):
+
+```typescript
+const renderId = await invoke<string>('motion_render_start', { request })
+```
+
+### `motion_render_frame`
+
+**Purpose:** Send one PNG frame to a running render.
+
+**Rust signature:**
+
+```rust
+pub async fn motion_render_frame(
+    app: AppHandle,
+    state: State<'_, MotionRenderState>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<(), MotionError>
+```
+
+**Parameters:** The PNG bytes are the raw request body. The render ID goes in the `motion-render-id` header.
+
+**Returns:** `Result<(), MotionError>`
+
+**Events emitted:** `motion-render-progress` after each accepted frame, with `{ renderId, framesWritten, totalFrames }`
+
+**Frontend usage** (`Motion/api.ts`):
+
+```typescript
+await invoke('motion_render_frame', png, {
+  headers: { 'motion-render-id': renderId }
+})
+```
+
+### `motion_render_finish`
+
+**Purpose:** Close ffmpeg's input, wait for it to finish and return the output path.
+
+**Rust signature:**
+
+```rust
+pub async fn motion_render_finish(
+    state: State<'_, MotionRenderState>,
+    render_id: String,
+) -> Result<String, MotionError>
+```
+
+**Parameters:**
+
+| Parameter   | Type     | Description                          |
+| ----------- | -------- | ------------------------------------ |
+| `render_id` | `String` | Render ID from `motion_render_start` |
+
+**Returns:** `Result<String, MotionError>` -- Path of the finished file
+
+**Frontend usage** (`Motion/api.ts`):
+
+```typescript
+const path = await invoke<string>('motion_render_finish', { renderId })
+```
+
+### `motion_render_cancel`
+
+**Purpose:** Stop ffmpeg and remove the partial file. If a frame is being written, the render stops once that write returns.
+
+**Rust signature:**
+
+```rust
+pub async fn motion_render_cancel(
+    state: State<'_, MotionRenderState>,
+    render_id: String,
+) -> Result<(), MotionError>
+```
+
+**Parameters:** `render_id`, as for `motion_render_finish`.
+
+**Returns:** `Result<(), MotionError>`
+
+**Frontend usage** (`Motion/api.ts`):
+
+```typescript
+await invoke('motion_render_cancel', { renderId })
+```
+
+---
+
 ## Error Handling
 
-All Tauri commands return `Result<T, String>` (or `Result<T, FileTransferError>` for transfer commands, `Result<T, KavanaghError>` for QC commands, `Result<T, PosterFrameError>` for poster frame commands) where the error variant is a string message or a structured error. Commands that return `void` (no Result) do not propagate errors to the frontend.
+All Tauri commands return `Result<T, String>` (or `Result<T, FileTransferError>` for transfer commands, `Result<T, KavanaghError>` for QC commands, `Result<T, PosterFrameError>` for poster frame commands, `Result<T, MotionError>` for motion rendering) where the error variant is a string message or a structured error. Commands that return `void` (no Result) do not propagate errors to the frontend.
 
 **Frontend error handling pattern:**
 
@@ -1999,5 +2235,5 @@ try {
 ---
 
 **Document Version:** 3.0.0
-**Last Updated:** August 2026
-**Applies to:** Bucket v0.17.0
+**Last Updated:** December 2026
+**Applies to:** Bucket v0.21.0

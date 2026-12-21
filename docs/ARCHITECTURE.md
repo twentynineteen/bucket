@@ -6,7 +6,7 @@ This document explains the high-level architecture of Bucket, including how diff
 
 **Target audience:** Developers who need to understand the system design before making significant changes or adding new features.
 
-**Last updated:** October 2026 (v0.19.2)
+**Last updated:** December 2026 (v0.21.0)
 
 ## System Design
 
@@ -32,7 +32,7 @@ This document explains the high-level architecture of Bucket, including how diff
    ┌─────────────────┐          ┌──────────────────┐
    │  Browser APIs   │          │   File System    │
    │  - Monaco       │          │   - breadcrumbs  │
-   │  - IndexedDB    │          │   - projects     │
+   │  - localStorage │          │   - projects     │
    └─────────────────┘          │   - temp files   │
                                  └──────────────────┘
                                           │
@@ -49,11 +49,11 @@ This document explains the high-level architecture of Bucket, including how diff
 
 **Components:**
 
-1. **React Frontend** - User interface built with React 19, TypeScript 5.9, and TailwindCSS 4. Handles all UI rendering, user interactions, and client-side state management. Organized into feature modules (`src/features/`) with shared code in `src/shared/`.
+1. **React Frontend** - User interface built with React 19, TypeScript 6, and TailwindCSS 4. Handles all UI rendering, user interactions, and client-side state management. Organized into feature modules (`src/features/`) with shared code in `src/shared/`.
 
-2. **Rust Backend (Tauri)** - Native application layer that provides secure file system access, API integrations, and performance-critical operations. Exposes commands to the frontend via Tauri's IPC bridge.
+2. **Rust Backend (Tauri)** - Native application layer that provides file system access, API integrations, and performance-critical operations. Exposes commands to the frontend via Tauri's IPC bridge.
 
-3. **File System** - Local storage for project files, breadcrumbs.json metadata, and application data. Managed through Tauri's secure file system APIs.
+3. **File System** - Local storage for project files, breadcrumbs.json metadata, and application data. Read and written through Rust commands and Tauri's file system plugin.
 
 4. **External Integrations** - Third-party services for project management (Trello), video hosting (Sprout Video), AI formatting (Ollama), and video editing (Premiere Pro).
 
@@ -61,8 +61,8 @@ This document explains the high-level architecture of Bucket, including how diff
 
 | Layer                  | Technology                     | Why We Chose It                                                                          |
 | ---------------------- | ------------------------------ | ---------------------------------------------------------------------------------------- |
-| **Frontend Framework** | React 19 + TypeScript 5.9      | Type safety, large ecosystem, excellent tooling, team expertise                          |
-| **Build Tool**         | Vite 7.3                       | Fast HMR, modern ESM support, optimized production builds                                |
+| **Frontend Framework** | React 19 + TypeScript 6        | Type safety, large ecosystem, excellent tooling, team expertise                          |
+| **Build Tool**         | Vite 8                         | Fast HMR, modern ESM support, optimized production builds                                |
 | **Desktop Runtime**    | Tauri 2.0                      | Smaller app size than Electron, better security, Rust performance, native OS integration |
 | **UI Components**      | Radix UI + TailwindCSS         | Accessible primitives, utility-first styling, consistent design system                   |
 | **State Management**   | Zustand + TanStack React Query | Simple API, minimal boilerplate, excellent async state handling                          |
@@ -782,18 +782,18 @@ Motion -------> Upload (posterFrameFontPath)
 
 | Package                   | Version  | Used For                 | Notes                                            |
 | ------------------------- | -------- | ------------------------ | ------------------------------------------------ |
-| **@tauri-apps/api**       | ~2.11.1  | Tauri IPC bridge         | Invoke Rust commands from React                  |
-| **@tanstack/react-query** | ^5.90.3  | Async state management   | Replaces useEffect for data fetching             |
-| **zustand**               | ^5.0.8   | Global state             | Lightweight alternative to Redux                 |
+| **@tauri-apps/api**       | ~2.12.4  | Tauri IPC bridge         | Invoke Rust commands from React                  |
+| **@tanstack/react-query** | ^5.107.1 | Async state management   | Replaces useEffect for data fetching             |
+| **zustand**               | ^5.1.0   | Global state             | Lightweight alternative to Redux                 |
 | **@radix-ui/react-\***    | 1.x--2.x | Accessible UI primitives | Headless components for dialogs, dropdowns, etc. |
-| **ai** (Vercel AI SDK)    | ^6.0.199 | AI provider abstraction  | Unified interface for Ollama, OpenAI, etc.       |
+| **ai** (Vercel AI SDK)    | ^7.0.166 | AI provider abstraction  | Unified interface for Ollama, OpenAI, etc.       |
 | **@monaco-editor/react**  | ^4.7.0   | Code/diff editor         | Script formatting diff view                      |
-| **docx**                  | ^9.5.1   | Word document generation | Export formatted scripts                         |
-| **mammoth**               | ^1.12.0  | Word document parsing    | Import .docx scripts                             |
-| **fuse.js**               | ^7.1.0   | Fuzzy search             | Search projects in Baker                         |
-| **vite**                  | ^7.3.2   | Build tool               | Fast dev server, production builds               |
-| **xstate**                | ^5.24.0  | State machines           | BuildProject workflow orchestration              |
-| **react-router-dom**      | ^7.17.0  | Client-side routing      | Lazy-loaded routes via React.lazy()              |
+| **docx**                  | ^9.15.3  | Word document generation | Export formatted scripts                         |
+| **mammoth**               | ^1.13.0  | Word document parsing    | Import .docx scripts                             |
+| **fuse.js**               | ^7.5.0   | Fuzzy search             | Search projects in Baker                         |
+| **vite**                  | ^8.3.6   | Build tool               | Fast dev server, production builds               |
+| **xstate**                | ^5.33.4  | State machines           | BuildProject workflow orchestration              |
+| **react-router-dom**      | ^7.18.5  | Client-side routing      | Lazy-loaded routes via React.lazy()              |
 
 **Rust dependencies:** See `src-tauri/Cargo.toml` for full list.
 
@@ -990,15 +990,21 @@ Bucket is a **single-user local desktop tool** with no authentication, no user a
 
 ### Credential Storage
 
-Third-party API credentials (Trello API key/token, Sprout Video API token, AI provider keys) are stored **unencrypted** in `api_keys.json` in the app data directory, protected only by the OS file permissions of the user's account. There is no keychain integration, no encrypted keystore and no token signing.
+The Trello API key, Trello token and Sprout Video API key are stored **unencrypted** in `api_keys.json` in the app data directory (`src/shared/utils/storage.ts`). Bucket sets no file permissions of its own, so protection is whatever the OS gives that directory: other user accounts are kept out, but any program running as the same user can read the file. There is no keychain integration and no encrypted keystore.
+
+Bucket has nowhere to enter an AI provider key, so none is stored. The settings file holds only the address of the user's Ollama server.
+
+While the app runs, credentials are held in memory in the webview. React Query cache _keys_ use a short non-cryptographic fingerprint in place of the credential (#158, `src/shared/lib/fingerprint.ts`).
 
 ### Data Security
 
-- **File access:** Restricted to user-selected folders (Tauri security model)
-- **IPC:** Tauri validates all command arguments (type safety)
-- **External APIs:** Trello and Sprout Video calls use HTTPS via `reqwest`
-- **User-uploaded files:** File types validated, filenames sanitised
-- **AI model outputs:** Sanitised before rendering (XSS protection)
+- **File access:** Broad, not limited to folders the user picks. `src-tauri/capabilities/default.json` lets the webview read across the home folder and mounted drives, and write to any path the user's account can (`**`), because projects live on arbitrary drives. The app is not sandboxed.
+- **Content security policy:** Permissive. It lists `unsafe-inline`, `unsafe-eval` and any `http:`, `https:` or `ws:` source, so it is not a defence against injected script.
+- **IPC:** Tauri deserialises command arguments into Rust types and rejects a mismatch. It does not check that a path or value is safe; each command has to.
+- **External APIs:** Trello and Sprout Video calls use HTTPS. Sprout calls run in Rust and send the key in a header. Most Trello calls run in the webview with `fetch` and a few in Rust. All send the key and token as URL query parameters.
+- **Trello token:** Requested with read and write scope and no expiry. A user revokes it from their Trello account settings.
+- **AI model outputs:** Shown as text in the Monaco editor and not inserted as HTML.
+- **Updates:** The updater checks each download against the public key in `tauri.conf.json`.
 
 ## Deployment Architecture
 
@@ -1026,25 +1032,20 @@ bun run build:tauri
 1. **Pre-build:** Embed script examples (`bun run embed:examples:ollama`)
 2. **Frontend build:** Vite builds React app → `dist/`
 3. **Rust build:** Cargo compiles Rust → `target/release/`
-4. **Tauri bundle:** Packages app + webview → Platform-specific installer
-   - macOS: `.dmg` + `.app` bundle
-   - Windows: `.msi` + `.exe` installer
-   - Linux: `.AppImage` + `.deb` package
+4. **Tauri bundle:** Packages app + webview → macOS `.app` and `.dmg`
 
-**Build artifacts:**
+Releases are macOS only. `publish.yml` builds one DMG for Apple silicon and one for Intel.
 
-- macOS: `src-tauri/target/release/bundle/dmg/Bucket_<version>_aarch64.dmg`
-- Windows: `src-tauri/target/release/bundle/msi/Bucket_<version>_x64_en-US.msi`
-- Linux: `src-tauri/target/release/bundle/appimage/bucket_<version>_amd64.AppImage`
+**Local build output:** `src-tauri/target/release/bundle/dmg/`
 
 ### Auto-Updates (Tauri Updater)
 
 Bucket supports automatic updates via Tauri's updater plugin:
 
-1. **Check for updates** on app launch
-2. **Download new version** in background (if available)
-3. **Prompt user** to install update
-4. **Restart app** to apply update
+- **At launch** (`src/AppRouter.tsx`), a production build checks for an update. If there is one, it downloads, installs and restarts the app without asking.
+- **From the sidebar** (`src/shared/hooks/useUpdateManager.ts`), the user can check by hand. A dialog shows the release notes, the update installs only on confirmation, and the user chooses when to restart.
+
+Both use the updater plugin, which verifies the signature before installing.
 
 **Update manifest:** Hosted at GitHub Releases (JSON file with version + download URLs)
 
@@ -1057,17 +1058,17 @@ Bucket supports automatic updates via Tauri's updater plugin:
 - `ERROR`: Critical failures (file not found, API errors, database errors)
 - `WARN`: Recoverable issues (missing optional fields, deprecated features)
 - `INFO`: Normal operations (project created, file copied)
-- `DEBUG`: Detailed execution flow (only in dev builds)
+- `DEBUG`: Detailed execution flow
 
 **Log destinations:**
 
-- **Development:** Terminal output (`RUST_LOG=debug bun run dev:tauri`)
-- **Production:** Tauri logs to app data directory (macOS: `~/Library/Logs/com.bucket.app/`)
+- **Development:** Terminal output, at every level. `RUST_LOG` has no effect, because `main.rs` does not turn it on
+- **Production:** Standard output only. No log file is written, so logs are visible only when the app is started from a terminal
 
 **TypeScript logging:**
 
-- `console.log` in development (Tauri devtools)
-- Errors logged to Sentry (TODO: not yet implemented)
+- The shared `logger` writes to the console in development and is silent in production
+- There is no crash or error reporting service
 
 ### Metrics
 
@@ -1144,5 +1145,5 @@ Currently no telemetry/metrics collection (privacy-focused desktop app).
 ---
 
 **Document Version:** 2.2.0
-**Last Updated:** October 2026
-**Applies to:** Bucket v0.19.2
+**Last Updated:** December 2026
+**Applies to:** Bucket v0.21.0

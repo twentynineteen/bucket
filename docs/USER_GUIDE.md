@@ -156,9 +156,10 @@ directory and is managed through the Settings page.
 Enter these under Settings, then use **Test Connection** to confirm each one
 before saving.
 
-Credentials are stored unencrypted in `api_keys.json` in the app data directory,
-protected only by your account's file permissions. Bucket is a single-user local
-tool with no login.
+Your Sprout Video key, Trello key and Trello token are stored unencrypted in
+`api_keys.json` in the app data directory. Your account's file permissions keep
+other users out, but any program you run can read them. Bucket is a single-user
+local tool with no login.
 
 ## Troubleshooting
 
@@ -242,8 +243,8 @@ open ~/Library/Application\ Support/com.bucket-app.dev
 # Count the script examples in the embeddings database
 sqlite3 src-tauri/resources/embeddings/examples.db "SELECT COUNT(*) FROM examples;"
 
-# Scope Rust logs to one module
-RUST_LOG=app_lib::commands=debug bun run dev:tauri
+# Show only the log lines that mention one module
+bun run dev:tauri 2>&1 | grep commands
 ```
 
 ## Getting help

@@ -1,5 +1,9 @@
 # Coding Conventions
 
+> **Historical snapshot, 7 March 2026.** Kept as a planning record and not updated since. It describes code
+> that has been removed, including the login, password and token handling deleted in #199. For the app as it
+> is now, read `docs/ARCHITECTURE.md`.
+
 **Analysis Date:** 2026-03-07
 
 ## Naming Patterns
